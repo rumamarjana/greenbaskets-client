@@ -7,7 +7,7 @@ export const authClient = createAuthClient({
     credentials: "include",
   },
   plugins: [
-    inferAdditionalFields<Record<never, never>>({
+    inferAdditionalFields({
       user: {
         photoUrl: {
           type: "string",

@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { ArrowUpRight, Leaf, Sparkles } from "lucide-react"
 
+import { HeaderAuthActions } from "@/components/auth/header-auth-actions"
+
 export function SiteHeader() {
   return (
     <>
@@ -26,12 +28,7 @@ export function SiteHeader() {
           </nav>
 
           <div className="header-actions">
-            <Link className="sign-in-link" href="/auth/sign-in">Sign in</Link>
-            <Link className="header-cta" href="/auth/sign-up">
-              <span className="header-cta-full">Create account</span>
-              <span className="header-cta-short">Sign up</span>
-              <ArrowUpRight aria-hidden="true" size={16} />
-            </Link>
+            <HeaderAuthActions />
           </div>
         </header>
       </div>
