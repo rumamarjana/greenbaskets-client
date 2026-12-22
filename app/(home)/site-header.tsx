@@ -27,9 +27,9 @@ export function SiteHeader() {
 
           <div className="header-actions">
             <Link className="sign-in-link" href="/auth/sign-in">Sign in</Link>
-            <Link className="header-cta" href="#categories">
-              <span className="header-cta-full">Start shopping</span>
-              <span className="header-cta-short">Shop</span>
+            <Link className="header-cta" href="/auth/sign-up">
+              <span className="header-cta-full">Create account</span>
+              <span className="header-cta-short">Sign up</span>
               <ArrowUpRight aria-hidden="true" size={16} />
             </Link>
           </div>
