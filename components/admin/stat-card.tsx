@@ -22,9 +22,9 @@ const ICONS: Record<StatIcon, LucideIcon> = {
   clock: Clock,
   check: CheckCircle2,
   dollar: DollarSign,
+  alert: AlertTriangle,
+  x: XCircle,
 }
-
-export const EXTRA_ICONS = { alert: AlertTriangle, x: XCircle }
 
 const TONES: Record<StatTone, { card: string; icon: string }> = {
   blue: { card: "bg-[#edf5ff]", icon: "bg-[#d8e9ff] text-[#2563eb]" },
@@ -32,6 +32,7 @@ const TONES: Record<StatTone, { card: string; icon: string }> = {
   purple: { card: "bg-[#f5f0ff]", icon: "bg-[#e8ddff] text-[#7c3aed]" },
   orange: { card: "bg-[#fff5eb]", icon: "bg-[#ffe6cc] text-[#ea580c]" },
   teal: { card: "bg-[#eaf8f6]", icon: "bg-[#d2f0eb] text-[#0d9488]" },
+  red: { card: "bg-[#fff0f0]", icon: "bg-[#ffdcdc] text-[#dc2626]" },
 }
 
 type StatCardProps = {

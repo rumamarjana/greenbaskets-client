@@ -2,16 +2,45 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import {
-  assignUserRole,
-  buildChartGeometry,
   filterTransactions,
   filterUsers,
   formatCompactCurrency,
   formatCurrency,
-  INITIAL_ADMIN_USERS,
   RECENT_TRANSACTIONS,
   REVENUE_SERIES,
+  buildChartGeometry,
 } from "../lib/admin-data.ts"
+import {
+  ADMIN_NAV_ITEMS,
+  CUSTOMER_NAV_ITEMS,
+  STORE_MANAGER_NAV_ITEMS,
+  getCanonicalDashboard,
+  getNavItemsForRole,
+  getRequiredRolesForPath,
+  isPathAllowedForRole,
+  normalizeRole,
+} from "../lib/dashboard-roles.ts"
+
+const sampleUsers = [
+  {
+    id: "USR-1001",
+    name: "Fatemah Aster",
+    email: "fatemah.aster@example.com",
+    role: "CUSTOMER",
+  },
+  {
+    id: "USR-1002",
+    name: "Rahim Uddin",
+    email: "rahim.uddin@example.com",
+    role: "STORE_MANAGER",
+  },
+  {
+    id: "USR-1006",
+    name: "Karim Ahmed",
+    email: "karim.ahmed@example.com",
+    role: "ADMIN",
+  },
+]
 
 test("filterTransactions matches id, order, customer, status, and amount", () => {
   assert.equal(filterTransactions(RECENT_TRANSACTIONS, "").length, RECENT_TRANSACTIONS.length)
@@ -70,42 +99,66 @@ test("buildChartGeometry plots points within the viewport and builds an area pat
 })
 
 test("filterUsers matches id, name, email, and role", () => {
-  assert.equal(filterUsers(INITIAL_ADMIN_USERS, "").length, INITIAL_ADMIN_USERS.length)
+  assert.equal(filterUsers(sampleUsers, "").length, sampleUsers.length)
   assert.deepEqual(
-    filterUsers(INITIAL_ADMIN_USERS, "rahim").map((user) => user.id),
+    filterUsers(sampleUsers, "rahim").map((user) => user.id),
     ["USR-1002"],
   )
   assert.equal(
-    filterUsers(INITIAL_ADMIN_USERS, "STORE_MANAGER").every(
+    filterUsers(sampleUsers, "STORE_MANAGER").every(
       (user) => user.role === "STORE_MANAGER",
     ),
     true,
   )
-  assert.equal(filterUsers(INITIAL_ADMIN_USERS, "nobody").length, 0)
+  assert.equal(filterUsers(sampleUsers, "nobody").length, 0)
 })
 
-test("assignUserRole changes only the targeted user and is immutable", () => {
-  const updated = assignUserRole(INITIAL_ADMIN_USERS, "USR-1001", "STORE_MANAGER")
-  assert.equal(
-    updated.find((user) => user.id === "USR-1001")?.role,
-    "STORE_MANAGER",
-  )
-  assert.equal(
-    INITIAL_ADMIN_USERS.find((user) => user.id === "USR-1001")?.role,
-    "CUSTOMER",
-  )
-  assert.equal(
-    updated.filter((user) => user.id !== "USR-1001").every((user, index) =>
-      user ===
-      INITIAL_ADMIN_USERS.filter((candidate) => candidate.id !== "USR-1001")[index],
-    ),
-    true,
-  )
+test("normalizeRole and canonical dashboard mapping follow the documented roles", () => {
+  assert.equal(normalizeRole("ADMIN"), "ADMIN")
+  assert.equal(normalizeRole("admin"), "ADMIN")
+  assert.equal(normalizeRole("STORE_MANAGER"), "STORE_MANAGER")
+  assert.equal(normalizeRole("storeManager"), "STORE_MANAGER")
+  assert.equal(normalizeRole("CUSTOMER"), "CUSTOMER")
+  assert.equal(normalizeRole("customer"), "CUSTOMER")
+  assert.equal(normalizeRole("DELIVERY_PERSON"), "CUSTOMER")
+  assert.equal(normalizeRole("unknown"), null)
+  assert.equal(normalizeRole(null), null)
 
-  const unchanged = assignUserRole(updated, "USR-1001", "STORE_MANAGER")
-  assert.equal(unchanged, updated)
+  assert.equal(getCanonicalDashboard("ADMIN"), "/dashboard/admin")
+  assert.equal(getCanonicalDashboard("STORE_MANAGER"), "/dashboard/store-manager")
+  assert.equal(getCanonicalDashboard("CUSTOMER"), "/dashboard/customer")
+})
+
+test("dashboard paths resolve required roles including sub-routes", () => {
+  assert.deepEqual(getRequiredRolesForPath("/dashboard/admin"), ["ADMIN"])
+  assert.deepEqual(getRequiredRolesForPath("/dashboard/admin/store-managers"), ["ADMIN"])
+  assert.deepEqual(getRequiredRolesForPath("/dashboard/store-manager/my-store"), ["STORE_MANAGER"])
+  assert.deepEqual(getRequiredRolesForPath("/dashboard/customer/my-orders"), [
+    "CUSTOMER",
+    "DELIVERY_PERSON",
+  ])
+  assert.equal(getRequiredRolesForPath("/somewhere-else"), null)
+
+  assert.equal(isPathAllowedForRole("ADMIN", "/dashboard/admin/profile"), true)
+  assert.equal(isPathAllowedForRole("STORE_MANAGER", "/dashboard/admin"), false)
+  assert.equal(isPathAllowedForRole("CUSTOMER", "/dashboard/store-manager"), false)
+  assert.equal(isPathAllowedForRole("ADMIN", "/dashboard/customer"), false)
+})
+
+test("each role only receives its own navigation links", () => {
+  assert.deepEqual(getNavItemsForRole("ADMIN"), ADMIN_NAV_ITEMS)
+  assert.deepEqual(getNavItemsForRole("STORE_MANAGER"), STORE_MANAGER_NAV_ITEMS)
+  assert.deepEqual(getNavItemsForRole("CUSTOMER"), CUSTOMER_NAV_ITEMS)
   assert.equal(
-    assignUserRole(updated, "USR-9999", "ADMIN").length,
-    updated.length,
+    ADMIN_NAV_ITEMS.some((item) => item.href.startsWith("/dashboard/store-manager/")),
+    false,
+  )
+  assert.equal(
+    STORE_MANAGER_NAV_ITEMS.some((item) => item.href.startsWith("/dashboard/admin/")),
+    false,
+  )
+  assert.equal(
+    CUSTOMER_NAV_ITEMS.some((item) => item.href.startsWith("/dashboard/admin/")),
+    false,
   )
 })

@@ -1,4 +1,4 @@
-export type StatTone = "blue" | "green" | "purple" | "orange" | "teal"
+export type StatTone = "blue" | "green" | "purple" | "orange" | "teal" | "red"
 export type StatIcon =
   | "users"
   | "store"
@@ -7,6 +7,8 @@ export type StatIcon =
   | "clock"
   | "check"
   | "dollar"
+  | "alert"
+  | "x"
 
 export type AdminStat = {
   id: string
@@ -278,64 +280,9 @@ export const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
   { value: "ADMIN", label: "Admin" },
 ]
 
-export type AdminUser = {
-  id: string
-  name: string
-  email: string
-  joined: string
-  role: UserRole
-}
-
-/** Display fixtures only — role assignments here are local UI state. */
-export const INITIAL_ADMIN_USERS: AdminUser[] = [
-  {
-    id: "USR-1001",
-    name: "Fatemah Aster",
-    email: "fatemah.aster@example.com",
-    joined: "2026-01-12",
-    role: "CUSTOMER",
-  },
-  {
-    id: "USR-1002",
-    name: "Rahim Uddin",
-    email: "rahim.uddin@example.com",
-    joined: "2026-02-03",
-    role: "STORE_MANAGER",
-  },
-  {
-    id: "USR-1003",
-    name: "Ayesha Khan",
-    email: "ayesha.khan@example.com",
-    joined: "2026-03-19",
-    role: "CUSTOMER",
-  },
-  {
-    id: "USR-1004",
-    name: "Hasan Mahmud",
-    email: "hasan.mahmud@example.com",
-    joined: "2026-04-08",
-    role: "CUSTOMER",
-  },
-  {
-    id: "USR-1005",
-    name: "Nusrat Jahan",
-    email: "nusrat.jahan@example.com",
-    joined: "2026-05-21",
-    role: "STORE_MANAGER",
-  },
-  {
-    id: "USR-1006",
-    name: "Karim Ahmed",
-    email: "karim.ahmed@example.com",
-    joined: "2026-06-02",
-    role: "ADMIN",
-  },
-]
-
-export function filterUsers(
-  users: readonly AdminUser[],
-  query: string,
-): AdminUser[] {
+export function filterUsers<
+  T extends { id: string; name: string; email: string; role: string },
+>(users: readonly T[], query: string): T[] {
   const normalized = query.trim().toLowerCase()
   if (!normalized) {
     return [...users]
@@ -346,21 +293,4 @@ export function filterUsers(
       field.toLowerCase().includes(normalized),
     ),
   )
-}
-
-export function assignUserRole(
-  users: AdminUser[],
-  userId: string,
-  role: UserRole,
-): AdminUser[] {
-  let changed = false
-  const updated = users.map((user) => {
-    if (user.id !== userId || user.role === role) {
-      return user
-    }
-    changed = true
-    return { ...user, role }
-  })
-
-  return changed ? updated : users
 }

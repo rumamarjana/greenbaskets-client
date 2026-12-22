@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Bag of fresh groceries">
+  <ellipse cx="115" cy="198" rx="72" ry="12" fill="#2f6f43" opacity=".18"/>
+  <path d="M63 92c-7-19 3-33 18-37 6-16 24-24 40-16 13-12 36-8 42 10 17 5 24 22 16 39Z" fill="#16a34a"/>
+  <circle cx="95" cy="64" r="16" fill="#ef4444"/>
+  <circle cx="145" cy="70" r="15" fill="#f97316"/>
+  <path d="M118 42c8-15 20-19 27-14-3 12-14 18-27 14Z" fill="#65a30d"/>
+  <path d="M141 52c11-9 22-8 28-1-9 8-20 9-28 1Z" fill="#15803d"/>
+  <path d="M72 88h116l-10 100c-1 7-7 12-14 12H96c-7 0-13-5-14-12L72 88Z" fill="#d49a5a"/>
+  <path d="M71 88c18 8 42 12 59 12s41-4 58-12" fill="none" stroke="#b4783d" stroke-width="3"/>
+  <path d="M91 88c0-18 11-30 28-30s28 12 28 30" fill="none" stroke="#8b5a2b" stroke-width="7" stroke-linecap="round"/>
+  <rect x="98" y="128" width="56" height="32" rx="8" fill="#14532d" opacity=".12"/>
+  <path d="M108 144h36" stroke="#14532d" stroke-width="3" stroke-linecap="round" opacity=".35"/>
+</svg>

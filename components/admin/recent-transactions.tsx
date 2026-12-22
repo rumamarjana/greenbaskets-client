@@ -10,7 +10,7 @@ import {
 } from "@/lib/admin-data"
 import { cn } from "@/lib/utils"
 
-import { useAdminSearch } from "./admin-search-context"
+import { useDashboardSearch } from "@/components/dashboard/dashboard-search-context"
 
 const STATUS_STYLES: Record<TransactionStatus, string> = {
   Success: "bg-[#e6f7eb] text-[#15803d]",
@@ -19,7 +19,7 @@ const STATUS_STYLES: Record<TransactionStatus, string> = {
 }
 
 export function RecentTransactions() {
-  const { query } = useAdminSearch()
+  const { query } = useDashboardSearch()
   const [showAll, setShowAll] = useState(false)
 
   const matches = filterTransactions(RECENT_TRANSACTIONS, query)

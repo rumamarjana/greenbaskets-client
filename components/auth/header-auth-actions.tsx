@@ -1,37 +1,26 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { ArrowUpRight, LayoutDashboard, LogOut } from "lucide-react"
-import { useState } from "react"
 
+import { useDashboardAccess } from "@/hooks/use-dashboard-access"
+import { useSignOut } from "@/hooks/use-sign-out"
 import { authClient } from "@/lib/auth-client"
 
 import { UserAvatar } from "./user-avatar"
 
 export function HeaderAuthActions() {
   const { data: session, isPending } = authClient.useSession()
-  const router = useRouter()
-  const [isSigningOut, setIsSigningOut] = useState(false)
+  const { access, isPending: accessPending } = useDashboardAccess()
+  const { signOut, isSigningOut } = useSignOut()
 
-  async function handleSignOut() {
-    setIsSigningOut(true)
-    try {
-      await authClient.signOut()
-      router.refresh()
-      router.push("/")
-    } finally {
-      setIsSigningOut(false)
-    }
-  }
-
-  if (isPending) {
+  if (isPending || (session?.user && (accessPending || !access))) {
     return <span aria-hidden="true" className="auth-loading-indicator" />
   }
 
   const user = session?.user
 
-  if (!user) {
+  if (!user || !access) {
     return (
       <>
         <Link className="sign-in-link" href="/auth/sign-in">
@@ -48,7 +37,11 @@ export function HeaderAuthActions() {
 
   return (
     <>
-      <Link aria-label="Dashboard" className="dashboard-nav-link" href="/dashboard">
+      <Link
+        aria-label="Dashboard"
+        className="dashboard-nav-link"
+        href={access.dashboardPath}
+      >
         <LayoutDashboard aria-hidden="true" size={15} />
         <span>Dashboard</span>
       </Link>
@@ -60,7 +53,7 @@ export function HeaderAuthActions() {
         aria-label="Sign out"
         className="sign-out-button"
         disabled={isSigningOut}
-        onClick={handleSignOut}
+        onClick={() => void signOut()}
         type="button"
       >
         <LogOut aria-hidden="true" size={15} />

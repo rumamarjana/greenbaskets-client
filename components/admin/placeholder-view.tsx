@@ -5,12 +5,14 @@ type PlaceholderViewProps = {
   title: string
   description: string
   icon?: LucideIcon
+  dashboardHref?: string
 }
 
 export function PlaceholderView({
   title,
   description,
   icon: Icon = Construction,
+  dashboardHref = "/dashboard/admin",
 }: PlaceholderViewProps) {
   return (
     <div className="mx-auto w-full max-w-[1320px] space-y-6">
@@ -33,7 +35,7 @@ export function PlaceholderView({
         </p>
         <Link
           className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#14532d] px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1d683b]"
-          href="/dashboard"
+          href={dashboardHref}
         >
           <ArrowLeft aria-hidden="true" size={13} />
           Back to Dashboard

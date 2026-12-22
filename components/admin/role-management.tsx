@@ -1,19 +1,19 @@
 "use client"
 
 import { ShieldCheck, Store, Users } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
+import { useDashboardSearch } from "@/components/dashboard/dashboard-search-context"
 import {
-  assignUserRole,
-  filterUsers,
-  INITIAL_ADMIN_USERS,
-  ROLE_OPTIONS,
-  type AdminUser,
-  type UserRole,
-} from "@/lib/admin-data"
+  assignManagedUserRole,
+  DashboardApiError,
+  fetchManagedUsers,
+  fetchStoreManagers,
+  setStoreManagerActive,
+  type ManagedUser,
+} from "@/lib/dashboard-api"
+import { filterUsers, ROLE_OPTIONS, type UserRole } from "@/lib/admin-data"
 import { cn } from "@/lib/utils"
-
-import { useAdminSearch } from "./admin-search-context"
 
 const ROLE_BADGE: Record<UserRole, string> = {
   ADMIN: "bg-[#e8ddff] text-[#6d28d9]",
@@ -21,39 +21,121 @@ const ROLE_BADGE: Record<UserRole, string> = {
   CUSTOMER: "bg-[#d8e9ff] text-[#2563eb]",
 }
 
-export function RoleManagement() {
-  const { query } = useAdminSearch()
-  const [users, setUsers] = useState<AdminUser[]>(INITIAL_ADMIN_USERS)
-  const [feedback, setFeedback] = useState<string | null>(null)
+type LoadedData = {
+  token: number
+  users: ManagedUser[]
+  managers: ManagedUser[]
+  error: string | null
+}
 
+export function RoleManagement() {
+  const { query } = useDashboardSearch()
+  const [data, setData] = useState<LoadedData | null>(null)
+  const [refreshToken, setRefreshToken] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<string | null>(null)
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([fetchManagedUsers(), fetchStoreManagers()])
+      .then(([users, managers]) => {
+        if (!cancelled) {
+          setData({ token: refreshToken, users, managers, error: null })
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) {
+          setData({
+            token: refreshToken,
+            users: [],
+            managers: [],
+            error:
+              cause instanceof DashboardApiError
+                ? cause.message
+                : "Could not load users.",
+          })
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshToken])
+
+  const isLoading = data?.token !== refreshToken
+  const users = isLoading ? [] : data.users
+  const managers = isLoading ? [] : data.managers
+  const loadError = isLoading ? null : data.error
   const visibleUsers = filterUsers(users, query)
+  const visibleManagers = filterUsers(managers, query)
   const roleCount = (role: UserRole) =>
     users.filter((user) => user.role === role).length
 
-  function handleRoleChange(userId: string, role: UserRole) {
+  function reload() {
+    setError(null)
+    setRefreshToken((token) => token + 1)
+  }
+
+  async function handleRoleChange(userId: string, role: UserRole) {
     const target = users.find((user) => user.id === userId)
-    setUsers((current) => assignUserRole(current, userId, role))
-    if (target) {
+    if (!target || target.role === role) {
+      return
+    }
+
+    setUpdatingId(userId)
+    setError(null)
+    setFeedback(null)
+    try {
+      const updated = await assignManagedUserRole(userId, role)
       const label =
         ROLE_OPTIONS.find((option) => option.value === role)?.label ?? role
-      setFeedback(`${target.name} is now marked as ${label}.`)
+      setFeedback(`${updated.name} is now marked as ${label}.`)
+      reload()
+    } catch (cause: unknown) {
+      setError(
+        cause instanceof DashboardApiError
+          ? cause.message
+          : "Could not update the role.",
+      )
+    } finally {
+      setUpdatingId(null)
     }
   }
 
+  async function handleStatusChange(manager: ManagedUser) {
+    const nextActive = !manager.isActive
+    setUpdatingId(manager.id)
+    setError(null)
+    setFeedback(null)
+    try {
+      const updated = await setStoreManagerActive(manager.id, nextActive)
+      setFeedback(
+        `${updated.name} is now ${updated.isActive ? "active" : "inactive"}.`,
+      )
+      reload()
+    } catch (cause: unknown) {
+      setError(
+        cause instanceof DashboardApiError
+          ? cause.message
+          : "Could not update the account status.",
+      )
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
+  const displayedError = error ?? loadError
+
   return (
     <div className="mx-auto w-full max-w-[1320px] space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] leading-tight font-bold tracking-tight text-[#162b20] sm:text-[30px]">
-            Store Managers
-          </h1>
-          <p className="mt-1 text-[12px] text-[#7a8b80]">
-            Mark users as Store Manager, Customer, or Admin.
-          </p>
-        </div>
-        <span className="rounded-full border border-[#d7e8da] bg-[#eef8f0] px-3 py-1.5 text-[11px] font-semibold text-[#15803d]">
-          Preview · local changes only
-        </span>
+      <div>
+        <h1 className="text-[26px] leading-tight font-bold tracking-tight text-[#162b20] sm:text-[30px]">
+          Store Managers
+        </h1>
+        <p className="mt-1 text-[12px] text-[#7a8b80]">
+          View registered Store Managers, activate or deactivate accounts, and
+          assign roles.
+        </p>
       </div>
 
       <section
@@ -99,95 +181,219 @@ export function RoleManagement() {
         ))}
       </section>
 
-      <section className="rounded-2xl border border-[#e7eee7] bg-white p-5 shadow-[0_6px_24px_rgba(20,83,45,0.03)]">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[15px] font-bold text-[#1b3023]">
-            User Role Assignments
-          </h2>
-          {feedback && (
-            <p aria-live="polite" className="text-[11px] font-semibold text-[#15803d]">
-              {feedback}
-            </p>
-          )}
+      {displayedError && (
+        <div
+          aria-live="assertive"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[11px] font-medium text-[#b42318]"
+          role="alert"
+        >
+          <span>{displayedError}</span>
+          <button
+            className="font-bold underline"
+            onClick={reload}
+            type="button"
+          >
+            Retry
+          </button>
         </div>
+      )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] border-collapse text-left">
-            <thead>
-              <tr className="border-b border-[#edf1ed] text-[10px] font-semibold text-[#87978c]">
-                <th className="pb-2.5 pr-3 font-semibold">User</th>
-                <th className="pb-2.5 pr-3 font-semibold">Email</th>
-                <th className="pb-2.5 pr-3 font-semibold">Joined</th>
-                <th className="pb-2.5 font-semibold">Current Role</th>
-                <th className="pb-2.5 pl-4 font-semibold">Assign Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleUsers.map((user) => (
-                <tr
-                  className="border-b border-[#f2f5f2] text-[11px] text-[#33473b] last:border-0"
-                  key={user.id}
-                >
-                  <td className="py-3 pr-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#d8efde] text-[11px] font-bold text-[#15803d]">
-                        {user.name.charAt(0)}
-                      </span>
-                      <span className="font-semibold text-[#1b3023]">
-                        {user.name}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-3 pr-3">{user.email}</td>
-                  <td className="py-3 pr-3">{user.joined}</td>
-                  <td className="py-3 pr-3">
-                    <span
-                      className={cn(
-                        "inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold",
-                        ROLE_BADGE[user.role],
-                      )}
-                    >
-                      {ROLE_OPTIONS.find((option) => option.value === user.role)
-                        ?.label ?? user.role}
-                    </span>
-                  </td>
-                  <td className="py-3 pl-4">
-                    <select
-                      aria-label={`Assign role for ${user.name}`}
-                      className="h-8 rounded-lg border border-[#dfe8df] bg-[#fafcf9] px-2.5 text-[11px] font-semibold text-[#1b3023] focus:border-[#14532d] focus:outline-none"
-                      onChange={(event) =>
-                        handleRoleChange(user.id, event.target.value as UserRole)
-                      }
-                      value={user.role}
-                    >
-                      {ROLE_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-              {visibleUsers.length === 0 && (
-                <tr>
-                  <td
-                    className="py-8 text-center text-[12px] text-[#87978c]"
-                    colSpan={5}
-                  >
-                    No users match &ldquo;{query}&rdquo;.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <p className="mt-4 text-[10px] text-[#87978c]">
-          Role selections update this preview only. Server-side authentication,
-          authorization, and persistence will be added when the admin API is
-          implemented.
+      {feedback && (
+        <p
+          aria-live="polite"
+          className="rounded-xl border border-[#ccebd3] bg-[#eef8f0] px-4 py-2.5 text-[11px] font-semibold text-[#15803d]"
+        >
+          {feedback}
         </p>
+      )}
+
+      <section className="rounded-2xl border border-[#e7eee7] bg-white p-5 shadow-[0_6px_24px_rgba(20,83,45,0.03)]">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-bold text-[#1b3023]">
+              Registered Store Managers
+            </h2>
+            <p className="mt-0.5 text-[10px] text-[#87978c]">
+              Inactive managers cannot access the Store Manager dashboard.
+            </p>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <p className="py-8 text-center text-[12px] text-[#7a8b80]">
+            Loading store managers...
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#edf1ed] text-[10px] font-semibold text-[#87978c]">
+                  <th className="pb-2.5 pr-3 font-semibold">User</th>
+                  <th className="pb-2.5 pr-3 font-semibold">Email</th>
+                  <th className="pb-2.5 pr-3 font-semibold">Joined</th>
+                  <th className="pb-2.5 font-semibold">Status</th>
+                  <th className="pb-2.5 pl-4 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleManagers.map((manager) => (
+                  <tr
+                    className="border-b border-[#f2f5f2] text-[11px] text-[#33473b] last:border-0"
+                    key={manager.id}
+                  >
+                    <td className="py-3 pr-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#d8efde] text-[11px] font-bold text-[#15803d]">
+                          {manager.name.charAt(0)}
+                        </span>
+                        <span className="font-semibold text-[#1b3023]">
+                          {manager.name}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-3">{manager.email}</td>
+                    <td className="py-3 pr-3">
+                      {manager.createdAt ? manager.createdAt.slice(0, 10) : "—"}
+                    </td>
+                    <td className="py-3">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold",
+                          manager.isActive
+                            ? "bg-[#e6f7eb] text-[#15803d]"
+                            : "bg-[#feecec] text-[#dc2626]",
+                        )}
+                      >
+                        {manager.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="py-3 pl-4">
+                      <button
+                        className={cn(
+                          "rounded-md px-2.5 py-1 text-[10px] font-bold transition-colors disabled:opacity-60",
+                          manager.isActive
+                            ? "bg-[#fee2e2] text-[#dc2626] hover:bg-[#fecaca]"
+                            : "bg-[#d8efde] text-[#15803d] hover:bg-[#c3e6cb]",
+                        )}
+                        disabled={updatingId === manager.id}
+                        onClick={() => void handleStatusChange(manager)}
+                        type="button"
+                      >
+                        {updatingId === manager.id
+                          ? "Updating..."
+                          : manager.isActive
+                            ? "Deactivate"
+                            : "Activate"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {visibleManagers.length === 0 && (
+                  <tr>
+                    <td
+                      className="py-8 text-center text-[12px] text-[#87978c]"
+                      colSpan={5}
+                    >
+                      {query
+                        ? `No store managers match “${query}”.`
+                        : "No store managers registered yet."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-[#e7eee7] bg-white p-5 shadow-[0_6px_24px_rgba(20,83,45,0.03)]">
+        <h2 className="mb-4 text-[15px] font-bold text-[#1b3023]">
+          User Role Assignments
+        </h2>
+
+        {isLoading ? (
+          <p className="py-8 text-center text-[12px] text-[#7a8b80]">
+            Loading users...
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#edf1ed] text-[10px] font-semibold text-[#87978c]">
+                  <th className="pb-2.5 pr-3 font-semibold">User</th>
+                  <th className="pb-2.5 pr-3 font-semibold">Email</th>
+                  <th className="pb-2.5 pr-3 font-semibold">Joined</th>
+                  <th className="pb-2.5 font-semibold">Current Role</th>
+                  <th className="pb-2.5 pl-4 font-semibold">Assign Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleUsers.map((user) => (
+                  <tr
+                    className="border-b border-[#f2f5f2] text-[11px] text-[#33473b] last:border-0"
+                    key={user.id}
+                  >
+                    <td className="py-3 pr-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#d8efde] text-[11px] font-bold text-[#15803d]">
+                          {user.name.charAt(0)}
+                        </span>
+                        <span className="font-semibold text-[#1b3023]">
+                          {user.name}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-3">{user.email}</td>
+                    <td className="py-3 pr-3">
+                      {user.createdAt ? user.createdAt.slice(0, 10) : "—"}
+                    </td>
+                    <td className="py-3 pr-3">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold",
+                          ROLE_BADGE[user.role],
+                        )}
+                      >
+                        {ROLE_OPTIONS.find((option) => option.value === user.role)
+                          ?.label ?? user.role}
+                      </span>
+                    </td>
+                    <td className="py-3 pl-4">
+                      <select
+                        aria-label={`Assign role for ${user.name}`}
+                        className="h-8 rounded-lg border border-[#dfe8df] bg-[#fafcf9] px-2.5 text-[11px] font-semibold text-[#1b3023] focus:border-[#14532d] focus:outline-none disabled:opacity-60"
+                        disabled={updatingId === user.id}
+                        onChange={(event) =>
+                          void handleRoleChange(
+                            user.id,
+                            event.target.value as UserRole,
+                          )
+                        }
+                        value={user.role}
+                      >
+                        {ROLE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+                {visibleUsers.length === 0 && (
+                  <tr>
+                    <td
+                      className="py-8 text-center text-[12px] text-[#87978c]"
+                      colSpan={5}
+                    >
+                      {query ? `No users match “${query}”.` : "No users found."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   )

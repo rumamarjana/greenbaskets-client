@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation"
 import { ArrowRight } from "lucide-react"
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 
 import { authClient } from "@/lib/auth-client"
+import { fetchDashboardAccess } from "@/lib/dashboard-api"
 
 import styles from "../sign-up/signup.module.css"
 
@@ -14,10 +15,39 @@ export default function SigninForm() {
   const [message, setMessage] = useState("")
   const [isError, setIsError] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isRedirecting, setIsRedirecting] = useState(false)
+  const redirectStarted = useRef(false)
 
   useEffect(() => {
-    if (!isPending && session?.user) {
-      router.replace("/dashboard")
+    if (isPending || !session?.user || redirectStarted.current) {
+      return
+    }
+
+    let cancelled = false
+    redirectStarted.current = true
+    setIsRedirecting(true)
+
+    fetchDashboardAccess()
+      .then((access) => {
+        if (!cancelled) {
+          router.replace(access.dashboardPath)
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) {
+          setMessage(
+            cause instanceof Error
+              ? cause.message
+              : "We could not determine your dashboard.",
+          )
+          setIsError(true)
+          setIsRedirecting(false)
+          redirectStarted.current = false
+        }
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [isPending, session?.user, router])
 
@@ -65,10 +95,19 @@ export default function SigninForm() {
         return
       }
 
-      router.push("/dashboard")
+      setIsRedirecting(true)
+      redirectStarted.current = true
+      const access = await fetchDashboardAccess()
+      router.push(access.dashboardPath)
       router.refresh()
-    } catch {
-      showError("We couldn't reach the sign-in service. Check the server URL and try again.")
+    } catch (cause: unknown) {
+      setIsRedirecting(false)
+      redirectStarted.current = false
+      showError(
+        cause instanceof Error
+          ? cause.message
+          : "We couldn't reach the sign-in service. Check the server URL and try again.",
+      )
     } finally {
       setIsSubmitting(false)
     }
@@ -98,9 +137,17 @@ export default function SigninForm() {
         />
       </label>
 
-      <button className={styles.submitButton} disabled={isSubmitting} type="submit">
-        {isSubmitting ? "Signing in..." : "Sign in"}
-        {!isSubmitting && <ArrowRight aria-hidden="true" size={17} />}
+      <button
+        className={styles.submitButton}
+        disabled={isSubmitting || isRedirecting}
+        type="submit"
+      >
+        {isSubmitting
+          ? "Signing in..."
+          : isRedirecting
+            ? "Opening your dashboard..."
+            : "Sign in"}
+        {!isSubmitting && !isRedirecting && <ArrowRight aria-hidden="true" size={17} />}
       </button>
 
       <p

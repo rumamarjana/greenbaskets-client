@@ -17,7 +17,12 @@ export const authClient = createAuthClient({
         role: {
           type: "string",
           required: true,
-          defaultValue: "CUSTOMER",
+          input: true,
+        },
+        isActive: {
+          type: "boolean",
+          required: true,
+          defaultValue: true,
           input: false,
         },
       },

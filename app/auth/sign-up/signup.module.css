@@ -17,7 +17,8 @@
 
 .page a:focus-visible,
 .page button:focus-visible,
-.page input:focus-visible {
+.page input:focus-visible,
+.page select:focus-visible {
   outline: 3px solid oklch(0.7 0.14 95);
   outline-offset: 3px;
 }
@@ -228,7 +229,8 @@
   font-weight: 450;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   height: 46px;
   padding: 0 13px;
@@ -245,7 +247,8 @@
   color: oklch(0.67 0.02 145);
 }
 
-.field input:focus {
+.field input:focus,
+.field select:focus {
   border-color: oklch(0.65 0.11 148);
   box-shadow: 0 0 0 3px oklch(0.43 0.105 150 / 10%);
   outline: none;

@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
 import { ArrowRight, ShieldCheck } from "lucide-react"
 
@@ -7,11 +8,18 @@ import { authClient } from "@/lib/auth-client"
 
 import styles from "./signup.module.css"
 
+const SIGNUP_ROLES = ["CUSTOMER", "STORE_MANAGER"] as const
+type SignupRole = (typeof SIGNUP_ROLES)[number]
+
+function isSignupRole(value: FormDataEntryValue | null): value is SignupRole {
+  return typeof value === "string" && SIGNUP_ROLES.includes(value as SignupRole)
+}
+
 export default function SignupForm() {
+  const router = useRouter()
   const [message, setMessage] = useState("")
   const [isError, setIsError] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [accountCreated, setAccountCreated] = useState(false)
 
   function showError(errorMessage: string) {
     setIsError(true)
@@ -29,6 +37,7 @@ export default function SignupForm() {
     const photoUrl = formData.get("photoUrl")
     const password = formData.get("password")
     const confirmPassword = formData.get("confirmPassword")
+    const role = formData.get("role")
 
     if (
       typeof name !== "string" ||
@@ -40,6 +49,11 @@ export default function SignupForm() {
       (photoUrl !== null && typeof photoUrl !== "string")
     ) {
       showError("Please complete all required fields and try again.")
+      return
+    }
+
+    if (!isSignupRole(role)) {
+      showError("Please select a role: Customer or Store Manager.")
       return
     }
 
@@ -62,6 +76,7 @@ export default function SignupForm() {
         name: name.trim(),
         email: email.trim(),
         password,
+        role,
         ...(typeof photoUrl === "string" && photoUrl.trim()
           ? { photoUrl: photoUrl.trim() }
           : {}),
@@ -74,8 +89,8 @@ export default function SignupForm() {
         return
       }
 
-      setAccountCreated(true)
-      setMessage("Your account was created successfully with the Customer role.")
+      router.push("/")
+      router.refresh()
     } catch {
       showError(
         "We couldn't reach the signup service. Check the server URL and try again.",
@@ -106,6 +121,17 @@ export default function SignupForm() {
           required
           type="email"
         />
+      </label>
+
+      <label className={styles.field}>
+        <span>Role</span>
+        <select defaultValue="" name="role" required>
+          <option disabled value="">
+            Select your role
+          </option>
+          <option value="CUSTOMER">Customer (normal user)</option>
+          <option value="STORE_MANAGER">Store Manager</option>
+        </select>
       </label>
 
       <label className={styles.field}>
@@ -148,22 +174,18 @@ export default function SignupForm() {
       <div className={styles.roleNote}>
         <ShieldCheck aria-hidden="true" size={17} />
         <p>
-          Every new account starts as a <strong>Customer</strong>. An admin can
-          update account roles later.
+          Choose <strong>Customer</strong> or <strong>Store Manager</strong>.
+          Admin accounts are created only through an authorized process.
         </p>
       </div>
 
       <button
         className={styles.submitButton}
-        disabled={isSubmitting || accountCreated}
+        disabled={isSubmitting}
         type="submit"
       >
-        {isSubmitting
-          ? "Creating account..."
-          : accountCreated
-            ? "Account created"
-            : "Create account"}
-        {!accountCreated && <ArrowRight aria-hidden="true" size={17} />}
+        {isSubmitting ? "Creating account..." : "Create account"}
+        {!isSubmitting && <ArrowRight aria-hidden="true" size={17} />}
       </button>
 
       <p
