@@ -52,7 +52,10 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : ""
 }
 
-async function requestJson(path: string, init?: RequestInit): Promise<unknown> {
+export async function requestJson(
+  path: string,
+  init?: RequestInit,
+): Promise<unknown> {
   let response: Response
   try {
     response = await fetch(`${getServerUrl()}/api/v1${path}`, {

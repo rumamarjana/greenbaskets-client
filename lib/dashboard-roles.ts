@@ -26,6 +26,7 @@ export const DASHBOARD_PATH_ALLOWED_ROLES: Record<string, readonly UserRole[]> =
 export const ADMIN_NAV_ITEMS: DashboardNavItem[] = [
   { label: "Dashboard", href: "/dashboard/admin", icon: "dashboard" },
   { label: "Store Managers", href: "/dashboard/admin/store-managers", icon: "store" },
+  { label: "Categories", href: "/dashboard/admin/categories", icon: "box" },
   { label: "Transactions", href: "/dashboard/admin/transactions", icon: "transactions" },
   { label: "Profile", href: "/dashboard/admin/profile", icon: "profile" },
 ]
