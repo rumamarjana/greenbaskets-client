@@ -38,7 +38,7 @@ export type CartContextValue = {
   error: string | null
   refresh: () => void
   refreshQuote: () => Promise<boolean>
-  addItem: (product: ShopProduct, quantity?: number) => Promise<void>
+  addItem: (product: ShopProduct, quantity?: number) => Promise<boolean>
   updateQuantity: (productId: string, quantity: number) => Promise<void>
   removeItem: (productId: string) => Promise<void>
   clearCart: () => Promise<void>
@@ -141,14 +141,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const amount = Math.max(1, Math.floor(quantity))
       if (!currentKey) {
         setCurrentError("Sign in as a customer to save items to your cart.")
-        return
+        return false
       }
       setIsMutating(true)
       setCurrentError(null)
       try {
         setCurrentCart(await addCartItemApi(product.id, amount))
+        return true
       } catch (cause) {
         setCurrentError(errorMessage(cause, "Could not add this item to your cart."))
+        return false
       } finally {
         setIsMutating(false)
       }

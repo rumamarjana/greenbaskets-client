@@ -15,11 +15,13 @@ import {
 export function ProductCard({
   product,
   isAdded,
+  isActionPending = false,
   index = 0,
   onAddToCart,
 }: {
   product: ShopProduct
   isAdded: boolean
+  isActionPending?: boolean
   index?: number
   onAddToCart: () => void
 }) {
@@ -112,7 +114,7 @@ export function ProductCard({
 
       <motion.button
         className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#16a34a] px-3 py-2.5 text-[11px] font-bold text-white transition-colors hover:bg-[#15803d] disabled:cursor-not-allowed disabled:bg-[#9aa99f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
-        disabled={!isAvailable}
+        disabled={!isAvailable || isActionPending}
         onClick={onAddToCart}
         type="button"
         whileTap={reducedMotion ? undefined : { scale: 0.97 }}

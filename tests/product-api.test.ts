@@ -3,6 +3,7 @@ import test from "node:test"
 
 import { CATEGORY_IMAGE_FALLBACK } from "../lib/category-image.ts"
 import {
+  createManagedProduct,
   deleteManagedProduct,
   fetchManagedProducts,
   fetchShopProductById,
@@ -237,6 +238,16 @@ test("manager product mutations use the authenticated product endpoints", async 
       return jsonResponse({ data: { success: true } })
     },
     async () => {
+      await createManagedProduct({
+        name: "Fresh Carrots",
+        description: "Locally grown carrots.",
+        categoryId: "category-1",
+        imageKey: "products/carrots.jpg",
+        price: "90.00",
+        discountPercent: 10,
+        unit: "kg",
+        stock: 12,
+      })
       await updateManagedProduct("product-1", {
         name: "Updated Product",
         categoryId: "category-1",
@@ -250,6 +261,20 @@ test("manager product mutations use the authenticated product endpoints", async 
   )
 
   assert.deepEqual(requests, [
+    {
+      url: "http://localhost:4000/api/v1/products",
+      method: "POST",
+      body: JSON.stringify({
+        name: "Fresh Carrots",
+        description: "Locally grown carrots.",
+        categoryId: "category-1",
+        imageKey: "products/carrots.jpg",
+        price: "90.00",
+        discountPercent: 10,
+        unit: "kg",
+        stock: 12,
+      }),
+    },
     {
       url: "http://localhost:4000/api/v1/products/product-1",
       method: "PATCH",

@@ -6,6 +6,7 @@ import { AnimatePresence } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 
 import { useCart } from "@/components/cart/cart-provider"
+import { useCustomerPurchase } from "@/hooks/use-customer-purchase"
 import { DashboardApiError } from "@/lib/dashboard-api"
 import { fetchShopProducts, type ShopProduct } from "@/lib/product-api"
 
@@ -27,6 +28,7 @@ export function FeaturedProducts() {
   const [addedId, setAddedId] = useState<string | null>(null)
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { addItem } = useCart()
+  const { isPending: sessionPending, runPurchase } = useCustomerPurchase()
 
   useEffect(() => {
     let cancelled = false
@@ -67,8 +69,16 @@ export function FeaturedProducts() {
     setRetryToken((token) => token + 1)
   }
 
-  function handleAddToCart(product: ShopProduct) {
-    void addItem(product)
+  async function handleAddToCart(product: ShopProduct) {
+    const added = await runPurchase(
+      product.id,
+      "add-to-cart",
+      1,
+      () => addItem(product),
+    )
+    if (!added) {
+      return
+    }
     setAddedId(product.id)
     if (addedTimer.current) {
       clearTimeout(addedTimer.current)
@@ -150,6 +160,7 @@ export function FeaturedProducts() {
             {products.map((product, index) => (
               <ProductCard
                 isAdded={addedId === product.id}
+                isActionPending={sessionPending}
                 index={index}
                 key={product.id}
                 onAddToCart={() => handleAddToCart(product)}

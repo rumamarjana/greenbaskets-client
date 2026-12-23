@@ -32,6 +32,19 @@ export type ManagedProductUpdate = {
   compareAtPrice: string | null
 }
 
+export type ManagedProductCreate = {
+  name: string
+  description: string
+  categoryId: string
+  imageKey: string
+  price: string
+  discountPercent: number
+  unit: ProductUnit
+  stock: number
+}
+
+export type ProductUnit = "piece" | "kg" | "g" | "litre" | "ml" | "pack"
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -141,6 +154,16 @@ export async function fetchManagedProducts(): Promise<ManagedProduct[]> {
   return data
     .map(toManagedProduct)
     .filter((product): product is ManagedProduct => product !== null)
+}
+
+export async function createManagedProduct(
+  input: ManagedProductCreate,
+): Promise<void> {
+  await requestJson("/products", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  })
 }
 
 export async function updateManagedProduct(

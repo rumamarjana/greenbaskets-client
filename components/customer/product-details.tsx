@@ -3,15 +3,22 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { ArrowLeft, Check, Heart, Minus, Plus, ShoppingCart, Star } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
 
 import { CategoryImage } from "@/components/category-image"
 import { useCart } from "@/components/cart/cart-provider"
+import { useCustomerPurchase } from "@/hooks/use-customer-purchase"
 import {
   fetchActiveCategories,
   type Category,
 } from "@/lib/category-api"
 import { DashboardApiError } from "@/lib/dashboard-api"
+import {
+  getCanonicalDashboard,
+  isCustomerRole,
+  normalizeRole,
+} from "@/lib/dashboard-roles"
 import {
   fetchShopProductById,
   formatProductAmount,
@@ -19,6 +26,11 @@ import {
   resolveProductFallbackSrc,
   type ShopProduct,
 } from "@/lib/product-api"
+import {
+  buildProductHref,
+  buildPurchaseSignInHref,
+  type PurchaseIntent,
+} from "@/lib/purchase-intent"
 
 type DetailsTab = "description" | "reviews" | "shipping"
 
@@ -32,18 +44,31 @@ function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
-export function ProductDetails({ productId }: { productId: string }) {
+export function ProductDetails({
+  productId,
+  pendingPurchase,
+}: {
+  productId: string
+  pendingPurchase?: PurchaseIntent | null
+}) {
+  const router = useRouter()
   const [product, setProduct] = useState<ShopProduct | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [activeImage, setActiveImage] = useState(0)
-  const [quantity, setQuantity] = useState(1)
+  const [quantity, setQuantity] = useState(pendingPurchase?.quantity ?? 1)
   const [isFavorite, setIsFavorite] = useState(false)
   const [activeTab, setActiveTab] = useState<DetailsTab>("description")
   const [feedback, setFeedback] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const reducedMotion = useReducedMotion() ?? false
-  const { addItem } = useCart()
+  const { addItem, error: cartError } = useCart()
+  const {
+    isPending: sessionPending,
+    runPurchase,
+    session,
+  } = useCustomerPurchase()
+  const handledPurchaseRef = useRef<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -53,7 +78,6 @@ export function ProductDetails({ productId }: { productId: string }) {
           setProduct(loadedProduct)
           setCategories(loadedCategories)
           setActiveImage(0)
-          setQuantity(1)
         }
       })
       .catch((cause: unknown) => {
@@ -75,6 +99,63 @@ export function ProductDetails({ productId }: { productId: string }) {
     }
   }, [productId])
 
+  const pendingAction = pendingPurchase?.action ?? null
+  const pendingQuantity = pendingPurchase?.quantity ?? null
+
+  useEffect(() => {
+    if (
+      !pendingAction ||
+      pendingQuantity === null ||
+      isLoading ||
+      !product ||
+      sessionPending
+    ) {
+      return
+    }
+
+    const intent: PurchaseIntent = {
+      productId,
+      action: pendingAction,
+      quantity: pendingQuantity,
+    }
+    const intentKey = `${intent.productId}:${intent.action}:${intent.quantity}`
+    if (handledPurchaseRef.current === intentKey) {
+      return
+    }
+    handledPurchaseRef.current = intentKey
+
+    if (!session?.user) {
+      router.replace(buildPurchaseSignInHref(intent))
+      return
+    }
+    if (!isCustomerRole(session.user.role)) {
+      const role = normalizeRole(session.user.role)
+      router.replace(role ? getCanonicalDashboard(role) : "/")
+      return
+    }
+
+    router.replace(buildProductHref(productId), { scroll: false })
+    void addItem(product, intent.quantity).then((added) => {
+      if (added) {
+        setFeedback(
+          intent.action === "buy-now"
+            ? "Added to cart — checkout is coming soon."
+            : `Added ${intent.quantity} × ${product.name} to cart`,
+        )
+      }
+    })
+  }, [
+    addItem,
+    isLoading,
+    pendingAction,
+    pendingQuantity,
+    product,
+    productId,
+    router,
+    session,
+    sessionPending,
+  ])
+
   const enter = reducedMotion
     ? { duration: 0 }
     : { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const }
@@ -88,20 +169,23 @@ export function ProductDetails({ productId }: { productId: string }) {
   const discount = product ? formatProductDiscount(product) : null
   const features = product?.tags.map(capitalize) ?? []
 
-  function handleAddToCart() {
+  async function handlePurchase(action: "add-to-cart" | "buy-now") {
     if (!product) {
       return
     }
-    addItem(product, quantity)
-    setFeedback(`Added ${quantity} × ${product.name} to cart`)
-  }
-
-  function handleBuyNow() {
-    if (!product) {
-      return
+    const added = await runPurchase(
+      product.id,
+      action,
+      quantity,
+      () => addItem(product, quantity),
+    )
+    if (added) {
+      setFeedback(
+        action === "buy-now"
+          ? "Added to cart — checkout is coming soon."
+          : `Added ${quantity} × ${product.name} to cart`,
+      )
     }
-    addItem(product, quantity)
-    setFeedback("Added to cart — checkout is coming soon.")
   }
 
   return (
@@ -145,6 +229,16 @@ export function ProductDetails({ productId }: { productId: string }) {
           role="alert"
         >
           {error}
+        </div>
+      )}
+
+      {cartError && (
+        <div
+          aria-live="assertive"
+          className="mb-4 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-[#b42318]"
+          role="alert"
+        >
+          {cartError}
         </div>
       )}
 
@@ -333,8 +427,9 @@ export function ProductDetails({ productId }: { productId: string }) {
                     </motion.button>
                   </div>
                   <motion.button
-                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#16a34a] px-5 text-[12px] font-bold text-white transition-colors hover:bg-[#15803d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
-                    onClick={handleAddToCart}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#16a34a] px-5 text-[12px] font-bold text-white transition-colors hover:bg-[#15803d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d] disabled:cursor-wait disabled:opacity-60"
+                    disabled={sessionPending}
+                    onClick={() => void handlePurchase("add-to-cart")}
                     type="button"
                     whileTap={reducedMotion ? undefined : { scale: 0.97 }}
                   >
@@ -344,8 +439,9 @@ export function ProductDetails({ productId }: { productId: string }) {
                 </div>
 
                 <motion.button
-                  className="mt-3 h-10 w-full max-w-[300px] rounded-lg border border-[#dfe8df] bg-white text-[12px] font-bold text-[#162b20] transition-colors hover:bg-[#f2f7f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
-                  onClick={handleBuyNow}
+                  className="mt-3 h-10 w-full max-w-[300px] rounded-lg border border-[#dfe8df] bg-white text-[12px] font-bold text-[#162b20] transition-colors hover:bg-[#f2f7f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d] disabled:cursor-wait disabled:opacity-60"
+                  disabled={sessionPending}
+                  onClick={() => void handlePurchase("buy-now")}
                   type="button"
                   whileTap={reducedMotion ? undefined : { scale: 0.99 }}
                 >

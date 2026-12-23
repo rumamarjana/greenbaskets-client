@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { CategoryImage } from "@/components/category-image"
 import { useCart } from "@/components/cart/cart-provider"
+import { useCustomerPurchase } from "@/hooks/use-customer-purchase"
 import {
   fetchActiveCategories,
   type Category,
@@ -96,6 +97,7 @@ export function ShopCatalog({
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reducedMotion = useReducedMotion() ?? false
   const { addItem } = useCart()
+  const { isPending: sessionPending, runPurchase } = useCustomerPurchase()
   const selectedCategoryId = initialCategoryId ?? null
 
   useEffect(() => {
@@ -130,8 +132,16 @@ export function ShopCatalog({
     }
   }, [])
 
-  function handleAddToCart(product: ShopProduct) {
-    addItem(product)
+  async function handleAddToCart(product: ShopProduct) {
+    const added = await runPurchase(
+      product.id,
+      "add-to-cart",
+      1,
+      () => addItem(product),
+    )
+    if (!added) {
+      return
+    }
     setAddedId(product.id)
     if (addedTimer.current) {
       clearTimeout(addedTimer.current)
@@ -268,6 +278,7 @@ export function ShopCatalog({
                 {visibleProducts.map((product, index) => (
                   <ProductCard
                     isAdded={addedId === product.id}
+                    isActionPending={sessionPending}
                     key={product.id}
                     index={index}
                     onAddToCart={() => handleAddToCart(product)}

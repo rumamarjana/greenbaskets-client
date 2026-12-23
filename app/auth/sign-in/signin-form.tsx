@@ -6,8 +6,25 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 
 import { authClient } from "@/lib/auth-client"
 import { fetchDashboardAccess } from "@/lib/dashboard-api"
+import {
+  getPostSignInDestination,
+  readSignInPurchaseIntent,
+} from "@/lib/purchase-intent"
 
 import styles from "../sign-up/signup.module.css"
+
+function getSignedInDestination(
+  role: string,
+  dashboardPath: string,
+): string {
+  if (typeof window === "undefined") {
+    return dashboardPath
+  }
+  const intent = readSignInPurchaseIntent(
+    new URLSearchParams(window.location.search),
+  )
+  return getPostSignInDestination(role, dashboardPath, intent)
+}
 
 export default function SigninForm() {
   const router = useRouter()
@@ -30,7 +47,7 @@ export default function SigninForm() {
     fetchDashboardAccess()
       .then((access) => {
         if (!cancelled) {
-          router.replace(access.dashboardPath)
+          router.replace(getSignedInDestination(access.role, access.dashboardPath))
         }
       })
       .catch((cause: unknown) => {
@@ -98,7 +115,7 @@ export default function SigninForm() {
       setIsRedirecting(true)
       redirectStarted.current = true
       const access = await fetchDashboardAccess()
-      router.push(access.dashboardPath)
+      router.push(getSignedInDestination(access.role, access.dashboardPath))
       router.refresh()
     } catch (cause: unknown) {
       setIsRedirecting(false)

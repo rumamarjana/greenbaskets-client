@@ -1,14 +1,5 @@
-import { PlusCircle } from "lucide-react"
-
-import { PlaceholderView } from "@/components/admin/placeholder-view"
+import { AddProductForm } from "@/components/store-manager/add-product-form"
 
 export default function AddProductsPage() {
-  return (
-    <PlaceholderView
-      dashboardHref="/dashboard/store-manager"
-      description="Product creation and inventory management will live here."
-      icon={PlusCircle}
-      title="Add Products"
-    />
-  )
+  return <AddProductForm />
 }
