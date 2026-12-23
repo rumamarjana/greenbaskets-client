@@ -12,7 +12,7 @@ export function CartIndicator() {
     <Link
       aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}
       className="cart-indicator"
-      href="/shop"
+      href="/cart"
     >
       <ShoppingCart aria-hidden="true" size={19} strokeWidth={2} />
       {count > 0 && <span className="cart-count">{count}</span>}
