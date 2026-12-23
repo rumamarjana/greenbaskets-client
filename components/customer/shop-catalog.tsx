@@ -16,6 +16,7 @@ import {
   fetchShopProducts,
   filterActiveProductsByCategory,
   formatProductAmount,
+  resolveProductFallbackSrc,
   type ShopProduct,
 } from "@/lib/product-api"
 
@@ -288,6 +289,7 @@ export function ShopCatalog({
                         <CategoryImage
                           alt={product.name}
                           className="size-full object-contain transition-transform duration-300 group-hover:scale-105"
+                          fallbackSrc={resolveProductFallbackSrc(product.name)}
                           height={220}
                           imageKey={product.imageKey}
                           width={220}
