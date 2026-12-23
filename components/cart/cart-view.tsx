@@ -261,7 +261,7 @@ function CartLineItem({
               </button>
             </div>
 
-            <p className="min-w-[80px] text-right text-[13px] font-bold text-[#162b20]">
+            <p className="min-w-20 text-right text-[13px] font-bold text-[#162b20]">
               {formatCartMoney(line.lineTotal, currency) || "—"}
             </p>
 
@@ -322,7 +322,7 @@ export function CartView() {
 
   if (sessionPending || (session?.user && accessPending)) {
     return (
-      <main className="mx-auto w-full max-w-[1160px] px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-290 px-4 py-6 sm:px-6 sm:py-8">
         <CartLoadingState />
       </main>
     )
@@ -357,7 +357,7 @@ export function CartView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto w-full max-w-290 px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-[#162b20] sm:text-[26px]">

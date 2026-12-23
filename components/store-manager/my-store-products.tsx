@@ -230,7 +230,7 @@ export function MyStoreProducts() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] space-y-6">
+    <div className="mx-auto w-full max-w-330 space-y-6">
       <div>
         <h1 className="text-[26px] leading-tight font-bold tracking-tight text-[#162b20] sm:text-[30px]">
           My Store
@@ -479,7 +479,7 @@ export function MyStoreProducts() {
             </div>
 
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[760px] border-collapse text-left">
+              <table className="w-full min-w-190 border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[#edf1ed] text-[10px] font-semibold text-[#87978c]">
                     <th className="pb-2.5 pr-3 font-semibold">Image</th>

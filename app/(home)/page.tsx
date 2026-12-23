@@ -108,7 +108,7 @@ export default function Page() {
         className="bg-white px-5 py-12 sm:px-8 sm:py-16"
         id="why-greenbasket"
       >
-        <div className="mx-auto w-full max-w-[1200px]">
+        <div className="mx-auto w-full max-w-300">
           <div className="mb-7 max-w-2xl">
             <span className="section-kicker">GOOD FOOD, GOOD NEIGHBORS</span>
             <h2
@@ -156,7 +156,7 @@ export default function Page() {
 
       <section
         aria-labelledby="how-title"
-        className="mx-auto w-full max-w-[1200px] px-5 py-12 sm:px-8 sm:py-16"
+        className="mx-auto w-full max-w-300 px-5 py-12 sm:px-8 sm:py-16"
         id="how-it-works"
       >
         <div className="mx-auto mb-8 max-w-2xl text-center">
@@ -175,7 +175,7 @@ export default function Page() {
         <div className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
           <div
             aria-hidden="true"
-            className="absolute top-[52px] right-[12%] left-[12%] hidden border-t-2 border-dashed border-[#c9e6ce] lg:block"
+            className="absolute top-13 right-[12%] left-[12%] hidden border-t-2 border-dashed border-[#c9e6ce] lg:block"
           />
           {shoppingSteps.map(({ title, description, icon: Icon }, index) => (
             <article

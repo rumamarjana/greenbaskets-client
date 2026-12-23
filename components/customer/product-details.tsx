@@ -189,7 +189,7 @@ export function ProductDetails({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-1 py-3 sm:px-4 sm:py-5">
+    <div className="mx-auto w-full max-w-290 px-1 py-3 sm:px-4 sm:py-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] font-medium text-[#7a8b80]">
           <Link className="hover:text-[#14532d]" href="/shop">
@@ -322,7 +322,7 @@ export function ProductDetails({
                   </motion.button>
                 </div>
 
-                <div className="flex h-[290px] w-full max-w-[320px] items-center justify-center overflow-hidden rounded-2xl bg-[#fafcf9] p-4 sm:h-[350px] sm:max-w-[360px] sm:p-6">
+                <div className="flex h-290 w-full max-w-[320px] items-center justify-center overflow-hidden rounded-2xl bg-[#fafcf9] p-4 sm:h-87.5 sm:max-w-90 sm:p-6">
                   <AnimatePresence mode="wait">
                     <motion.div
                       className="flex size-full items-center justify-center"
@@ -382,7 +382,7 @@ export function ProductDetails({
                 </div>
 
                 {product.description && (
-                  <p className="mt-4 max-w-[440px] text-[13px] leading-relaxed text-[#4c6053]">
+                  <p className="mt-4 max-w-110 text-[13px] leading-relaxed text-[#4c6053]">
                     {product.description}
                   </p>
                 )}
@@ -439,7 +439,7 @@ export function ProductDetails({
                 </div>
 
                 <motion.button
-                  className="mt-3 h-10 w-full max-w-[300px] rounded-lg border border-[#dfe8df] bg-white text-[12px] font-bold text-[#162b20] transition-colors hover:bg-[#f2f7f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d] disabled:cursor-wait disabled:opacity-60"
+                  className="mt-3 h-10 w-full max-w-75 rounded-lg border border-[#dfe8df] bg-white text-[12px] font-bold text-[#162b20] transition-colors hover:bg-[#f2f7f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d] disabled:cursor-wait disabled:opacity-60"
                   disabled={sessionPending}
                   onClick={() => void handlePurchase("buy-now")}
                   type="button"
@@ -489,7 +489,7 @@ export function ProductDetails({
                 )
               })}
             </div>
-            <div className="min-h-[120px] p-5 sm:p-8">
+            <div className="min-h-30 p-5 sm:p-8">
               <AnimatePresence mode="wait">
                 <motion.div
                   initial={reducedMotion ? false : { opacity: 0, y: 6 }}

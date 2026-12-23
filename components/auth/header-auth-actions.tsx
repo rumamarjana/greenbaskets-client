@@ -106,7 +106,7 @@ export function HeaderAuthActions() {
         </button>
         {profileMenuOpen && (
           <div
-            className="absolute top-[calc(100%+10px)] right-0 z-50 min-w-[180px] rounded-xl border border-[#e7eee7] bg-white p-2 text-[12px] shadow-lg"
+            className="absolute top-[calc(100%+10px)] right-0 z-50 min-w-45 rounded-xl border border-[#e7eee7] bg-white p-2 text-[12px] shadow-lg"
             role="menu"
           >
             <Link

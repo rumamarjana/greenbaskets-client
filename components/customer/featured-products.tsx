@@ -89,7 +89,7 @@ export function FeaturedProducts() {
   return (
     <section
       aria-labelledby="featured-products-title"
-      className="mx-auto w-full max-w-[1200px] px-6 py-12 sm:px-8 sm:py-16"
+      className="mx-auto w-full max-w-300 px-6 py-12 sm:px-8 sm:py-16"
       id="featured-products"
     >
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">

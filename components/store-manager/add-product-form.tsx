@@ -187,11 +187,11 @@ export function AddProductForm() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] space-y-5">
+    <div className="mx-auto w-full max-w-270 space-y-5">
       {toast && (
         <div
           aria-live={toast.type === "error" ? "assertive" : "polite"}
-          className={`fixed top-4 right-4 z-50 flex w-[calc(100%-2rem)] max-w-[420px] items-start gap-3 rounded-xl border px-4 py-3 shadow-lg ${
+          className={`fixed top-4 right-4 z-50 flex w-[calc(100%-2rem)] max-w-105 items-start gap-3 rounded-xl border px-4 py-3 shadow-lg ${
             toast.type === "success"
               ? "border-[#b9dfc2] bg-[#f0faf2] text-[#176b36]"
               : "border-[#fecaca] bg-[#fef2f2] text-[#b42318]"

@@ -168,10 +168,10 @@ export function ShopCatalog({
     : { duration: 0.32, ease: [0.22, 1, 0.36, 1] as const }
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] px-1 py-2 sm:px-4 sm:py-4">
+    <div className="mx-auto w-full max-w-330 px-1 py-2 sm:px-4 sm:py-4">
       <div className="flex flex-col gap-5 lg:flex-row lg:gap-6">
         <motion.aside
-          className="w-full shrink-0 lg:w-[216px]"
+          className="w-full shrink-0 lg:w-54"
           initial={reducedMotion ? false : { opacity: 0, x: -14 }}
           animate={{ opacity: 1, x: 0 }}
           transition={enter}

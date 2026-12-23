@@ -25,7 +25,7 @@ export function NewsletterSignup() {
       className="px-5 py-12 sm:px-8 sm:py-16"
       id="stay-connected"
     >
-      <div className="mx-auto grid w-full max-w-[1200px] gap-8 rounded-3xl border border-[#dcebdd] bg-gradient-to-br from-[#eef8ef] via-white to-[#f4f9e9] p-6 shadow-[0_12px_36px_rgba(20,83,45,0.06)] sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)] lg:items-center lg:gap-12 lg:p-12">
+      <div className="mx-auto grid w-full max-w-300 gap-8 rounded-3xl border border-[#dcebdd] bg-gradient-to-br from-[#eef8ef] via-white to-[#f4f9e9] p-6 shadow-[0_12px_36px_rgba(20,83,45,0.06)] sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)] lg:items-center lg:gap-12 lg:p-12">
         <div>
           <span className="section-kicker">STAY CONNECTED</span>
           <h2
