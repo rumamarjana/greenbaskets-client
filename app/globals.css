@@ -48,6 +48,14 @@
 }
 
 :root {
+    --gb-ink: oklch(0.25 0.045 153);
+    --gb-green: oklch(0.43 0.105 150);
+    --gb-green-dark: oklch(0.34 0.09 150);
+    --gb-green-soft: oklch(0.94 0.035 145);
+    --gb-paper: oklch(0.985 0.012 94);
+    --gb-muted: oklch(0.53 0.025 145);
+    --gb-line: oklch(0.91 0.018 145);
+
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -129,13 +137,6 @@
 }
 
 .greenbasket-home {
-  --gb-ink: oklch(0.25 0.045 153);
-  --gb-green: oklch(0.43 0.105 150);
-  --gb-green-dark: oklch(0.34 0.09 150);
-  --gb-green-soft: oklch(0.94 0.035 145);
-  --gb-paper: oklch(0.985 0.012 94);
-  --gb-muted: oklch(0.53 0.025 145);
-  --gb-line: oklch(0.91 0.018 145);
   min-height: 100vh;
   overflow: hidden;
   background: var(--gb-paper);
@@ -238,9 +239,41 @@
 }
 
 .header-actions {
-  gap: 24px;
+  gap: 16px;
   font-size: 13px;
   font-weight: 600;
+}
+
+.cart-indicator {
+  position: relative;
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--gb-green);
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.cart-indicator:hover {
+  transform: translateY(-1px);
+  background: var(--gb-green-soft);
+}
+
+.cart-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--gb-green);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
 }
 
 .header-cta {

@@ -1,4 +1,4 @@
-import { DashboardApiError, requestJson } from "./dashboard-api"
+import { DashboardApiError, requestJson } from "./dashboard-api.ts"
 
 export type Category = {
   id: string
@@ -33,7 +33,7 @@ export type CategoryInput = {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null
+  return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
@@ -52,7 +52,12 @@ function toCategory(value: unknown): Category | null {
     name: asString(record.name),
     slug: asString(record.slug),
     parentId: typeof record.parentId === "string" ? record.parentId : null,
-    imageKey: typeof record.imageKey === "string" ? record.imageKey : null,
+    imageKey:
+      typeof record.imageKey === "string"
+        ? record.imageKey
+        : typeof record.imageUrl === "string"
+          ? record.imageUrl
+          : null,
     sortOrder: typeof record.sortOrder === "number" ? record.sortOrder : 0,
     isActive: record.isActive !== false,
     createdAt: asString(record.createdAt),
@@ -60,32 +65,39 @@ function toCategory(value: unknown): Category | null {
   }
 }
 
-export async function fetchCategories(): Promise<Category[]> {
-  const payload = asRecord(
-    await requestJson("/categories?includeInactive=true&limit=100"),
-  )
-  if (!Array.isArray(payload?.data)) {
+// requestJson unwraps the server's `{ data, pagination }` envelope, so the
+// GET response arrives here as the `data` array of CategoryListResponse.
+async function loadCategories(path: string): Promise<Category[]> {
+  const data = await requestJson(path)
+  if (!Array.isArray(data)) {
     throw new DashboardApiError(
       0,
       "INVALID_RESPONSE",
       "The server returned an invalid category list.",
     )
   }
-  const categories = payload.data
+  const categories = data
     .map(toCategory)
     .filter((category): category is Category => category !== null)
   return categories.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
 }
 
+export async function fetchCategories(): Promise<Category[]> {
+  return loadCategories("/categories?includeInactive=true&limit=100")
+}
+
+/** Public active-category list for customers (no admin session required). */
+export async function fetchActiveCategories(): Promise<Category[]> {
+  return loadCategories("/categories?limit=100")
+}
+
 export async function createCategory(input: CategoryInput): Promise<Category> {
-  const payload = asRecord(
-    await requestJson("/categories", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    }),
-  )
-  const category = toCategory(payload?.data)
+  const data = await requestJson("/categories", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  })
+  const category = toCategory(data)
   if (!category) {
     throw new DashboardApiError(
       0,
@@ -100,14 +112,12 @@ export async function updateCategory(
   categoryId: string,
   input: Partial<CategoryInput> & { isActive?: boolean },
 ): Promise<Category> {
-  const payload = asRecord(
-    await requestJson(`/categories/${encodeURIComponent(categoryId)}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    }),
-  )
-  const category = toCategory(payload?.data)
+  const data = await requestJson(`/categories/${encodeURIComponent(categoryId)}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  })
+  const category = toCategory(data)
   if (!category) {
     throw new DashboardApiError(
       0,

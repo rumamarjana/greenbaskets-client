@@ -1,6 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowLeft, Leaf, Sparkles } from "lucide-react"
+import { Sparkles } from "lucide-react"
 
 import styles from "../sign-up/signup.module.css"
 import SigninForm from "./signin-form"
@@ -8,19 +8,6 @@ import SigninForm from "./signin-form"
 export default function SignInPage() {
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <Link aria-label="GreenBasket home" className={styles.brand} href="/">
-          <span className={styles.brandMark}>
-            <Leaf aria-hidden="true" size={20} />
-          </span>
-          <span>green<span className={styles.brandLight}>basket</span></span>
-        </Link>
-        <Link className={styles.backLink} href="/">
-          <ArrowLeft aria-hidden="true" size={15} />
-          Back to the market
-        </Link>
-      </header>
-
       <div className={styles.content}>
         <section aria-label="Welcome back to GreenBasket" className={styles.visualPanel}>
           <Image
@@ -60,11 +47,6 @@ export default function SignInPage() {
           </p>
         </section>
       </div>
-
-      <footer className={styles.pageFooter}>
-        <span>© GreenBasket</span>
-        <span>Fresh from the neighborhood.</span>
-      </footer>
     </main>
   )
 }

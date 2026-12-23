@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowUpRight, Leaf, Sparkles } from "lucide-react"
 
 import { HeaderAuthActions } from "@/components/auth/header-auth-actions"
+import { CartIndicator } from "@/components/cart/cart-indicator"
 
 export function SiteHeader() {
   return (
@@ -22,12 +23,13 @@ export function SiteHeader() {
           </Link>
 
           <nav aria-label="Main navigation" className="main-nav">
-            <Link href="#categories">Shop</Link>
+            <Link href="/shop">Shop</Link>
             <Link href="#how-it-works">How it works</Link>
             <Link href="#why-greenbasket">Our promise</Link>
           </nav>
 
           <div className="header-actions">
+            <CartIndicator />
             <HeaderAuthActions />
           </div>
         </header>

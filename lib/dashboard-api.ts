@@ -2,7 +2,7 @@ import {
   normalizeRole,
   type AssignableRole,
   type UserRole,
-} from "./dashboard-roles"
+} from "./dashboard-roles.ts"
 
 export type DashboardAccess = {
   role: UserRole

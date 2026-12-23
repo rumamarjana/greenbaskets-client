@@ -4,6 +4,7 @@ import { Boxes, Pencil, Plus, Trash2, X } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
+import { CategoryImage } from "@/components/category-image"
 import { useDashboardSearch } from "@/components/dashboard/dashboard-search-context"
 import { StatCard } from "@/components/admin/stat-card"
 import {
@@ -373,7 +374,7 @@ export function CategoryManagement() {
               </label>
 
               <label className="flex flex-col gap-1.5 text-[11px] font-semibold text-[#4c6053] sm:col-span-2">
-                Image key (optional)
+                Image URL or key (optional)
                 <input
                   className="h-9 rounded-lg border border-[#dfe8df] bg-[#fafcf9] px-3 text-[12px] text-[#1b3023] focus:border-[#14532d] focus:outline-none"
                   maxLength={512}
@@ -383,7 +384,7 @@ export function CategoryManagement() {
                       imageKey: event.target.value,
                     }))
                   }
-                  placeholder="categories/fresh-produce.png"
+                  placeholder="https://example.com/categories/fresh-produce.png"
                   value={form.imageKey}
                 />
               </label>
@@ -454,9 +455,10 @@ export function CategoryManagement() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-left">
+            <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#edf1ed] text-[10px] font-semibold text-[#87978c]">
+                  <th className="pb-2.5 pr-3 font-semibold">Image</th>
                   <th className="pb-2.5 pr-3 font-semibold">Name</th>
                   <th className="pb-2.5 pr-3 font-semibold">Slug</th>
                   <th className="pb-2.5 pr-3 font-semibold">Parent</th>
@@ -471,6 +473,15 @@ export function CategoryManagement() {
                     className="border-b border-[#f2f5f2] text-[11px] text-[#33473b] last:border-0"
                     key={category.id}
                   >
+                    <td className="py-3 pr-3">
+                      <CategoryImage
+                        alt={category.name}
+                        className="size-14 rounded-lg object-cover"
+                        height={56}
+                        imageKey={category.imageKey}
+                        width={56}
+                      />
+                    </td>
                     <td className="py-3 pr-3 font-semibold text-[#1b3023]">
                       {category.name}
                     </td>

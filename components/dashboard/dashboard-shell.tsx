@@ -166,7 +166,7 @@ function DashboardShellContent({
   }, [openMenu])
 
   return (
-    <div className="flex min-h-svh bg-[#f5f8f5] text-[#1b3023]">
+    <div className="flex min-h-full flex-1 bg-[#f5f8f5] text-[#1b3023]">
       {drawerOpen && (
         <button
           aria-label="Close navigation"

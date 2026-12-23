@@ -1,8 +1,6 @@
 import Link from "next/link"
 import { ArrowRight, ArrowUpRight, Carrot, Milk, PackageCheck, ShoppingBasket, Wheat } from "lucide-react"
 import { HeroSection } from "./hero-section"
-import { SiteFooter } from "./site-footer"
-import { SiteHeader } from "./site-header"
 
 const categories = [
   { name: "Fresh produce", detail: "Picked at its best", icon: Carrot },
@@ -14,7 +12,6 @@ const categories = [
 export default function Page() {
   return (
     <main className="greenbasket-home" id="top">
-      <SiteHeader />
       <HeroSection />
 
       <section aria-labelledby="categories-title" className="category-section" id="categories">
@@ -55,8 +52,6 @@ export default function Page() {
           <ArrowRight aria-hidden="true" size={19} />
         </Link>
       </section>
-
-      <SiteFooter />
     </main>
   )
 }

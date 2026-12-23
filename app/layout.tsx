@@ -1,7 +1,10 @@
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
+import { CartProvider } from "@/components/cart/cart-provider"
 import { DashboardAccessProvider } from "@/components/dashboard/dashboard-access-provider"
+import { SiteFooter } from "@/components/site-footer"
+import { SiteHeader } from "@/components/site-header"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils";
 
@@ -25,7 +28,15 @@ export default function RootLayout({
     >
       <body>
         <ThemeProvider>
-          <DashboardAccessProvider>{children}</DashboardAccessProvider>
+          <CartProvider>
+            <DashboardAccessProvider>
+              <div className="flex min-h-svh flex-col">
+                <SiteHeader />
+                <div className="flex flex-1 flex-col">{children}</div>
+                <SiteFooter />
+              </div>
+            </DashboardAccessProvider>
+          </CartProvider>
         </ThemeProvider>
       </body>
     </html>
