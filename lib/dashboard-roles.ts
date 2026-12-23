@@ -4,7 +4,7 @@ export type AssignableRole = "ADMIN" | "STORE_MANAGER" | "CUSTOMER"
 export type DashboardNavItem = {
   label: string
   href: string
-  icon: "dashboard" | "store" | "transactions" | "profile" | "box" | "plus" | "orders"
+  icon: "dashboard" | "store" | "transactions" | "profile" | "box" | "plus" | "orders" | "cart"
 }
 
 export const ROLE_DASHBOARD_PATHS: Record<UserRole, string> = {
@@ -42,6 +42,7 @@ export const STORE_MANAGER_NAV_ITEMS: DashboardNavItem[] = [
 export const CUSTOMER_NAV_ITEMS: DashboardNavItem[] = [
   { label: "Dashboard", href: "/dashboard/customer", icon: "dashboard" },
   { label: "My Orders", href: "/dashboard/customer/my-orders", icon: "orders" },
+  { label: "My Cart", href: "/cart", icon: "cart" },
   { label: "Profile", href: "/dashboard/customer/profile", icon: "profile" },
 ]
 
@@ -61,6 +62,10 @@ export function normalizeRole(role: string | null | undefined): UserRole | null 
     default:
       return null
   }
+}
+
+export function isCustomerRole(role: string | null | undefined): boolean {
+  return role === "CUSTOMER" || role === "customer"
 }
 
 export function getCanonicalDashboard(role: UserRole): string {

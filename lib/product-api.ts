@@ -14,6 +14,22 @@ export type ShopProduct = {
   currency: string
   unit: string
   tags: string[]
+  storeName?: string
+  categoryName?: string
+  isAvailable?: boolean
+}
+
+export type ManagedProduct = ShopProduct & {
+  stock: number
+}
+
+export type ManagedProductUpdate = {
+  name: string
+  categoryId: string
+  description: string | null
+  imageKey: string
+  price: string
+  compareAtPrice: string | null
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -37,14 +53,20 @@ function toPrice(value: unknown): string {
   return record ? asString(record.$numberDecimal) : ""
 }
 
-function toShopProduct(value: unknown): ShopProduct | null {
+function toShopProduct(
+  value: unknown,
+  includeNonActive = false,
+): ShopProduct | null {
   const record = asRecord(value)
   const id = asString(record?._id)
   const name = asString(record?.name)
   if (!record || !id || !name) {
     return null
   }
-  if (record.deletedAt || (record.status !== undefined && record.status !== "active")) {
+  if (
+    record.deletedAt ||
+    (!includeNonActive && record.status !== undefined && record.status !== "active")
+  ) {
     return null
   }
   const price = asRecord(record.price)
@@ -69,7 +91,28 @@ function toShopProduct(value: unknown): ShopProduct | null {
     currency: asString(price?.currency),
     unit: asString(record.unit),
     tags,
+    storeName:
+      typeof record.storeName === "string" ? record.storeName : undefined,
+    categoryName:
+      typeof record.categoryName === "string" ? record.categoryName : undefined,
+    isAvailable:
+      typeof record.isAvailable === "boolean" ? record.isAvailable : undefined,
   }
+}
+
+function toManagedProduct(value: unknown): ManagedProduct | null {
+  const record = asRecord(value)
+  const product = toShopProduct(value, true)
+  if (
+    !record ||
+    !product ||
+    typeof record.stock !== "number" ||
+    !Number.isSafeInteger(record.stock) ||
+    record.stock < 0
+  ) {
+    return null
+  }
+  return { ...product, stock: record.stock }
 }
 
 export async function fetchShopProducts(): Promise<ShopProduct[]> {
@@ -82,8 +125,39 @@ export async function fetchShopProducts(): Promise<ShopProduct[]> {
     )
   }
   return data
-    .map(toShopProduct)
+    .map((value) => toShopProduct(value))
     .filter((product): product is ShopProduct => product !== null)
+}
+
+export async function fetchManagedProducts(): Promise<ManagedProduct[]> {
+  const data = await requestJson("/products/mine")
+  if (!Array.isArray(data)) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid store product list.",
+    )
+  }
+  return data
+    .map(toManagedProduct)
+    .filter((product): product is ManagedProduct => product !== null)
+}
+
+export async function updateManagedProduct(
+  productId: string,
+  input: ManagedProductUpdate,
+): Promise<void> {
+  await requestJson(`/products/${encodeURIComponent(productId)}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function deleteManagedProduct(productId: string): Promise<void> {
+  await requestJson(`/products/${encodeURIComponent(productId)}`, {
+    method: "DELETE",
+  })
 }
 
 export async function fetchShopProductById(productId: string): Promise<ShopProduct | null> {

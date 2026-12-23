@@ -1,14 +1,5 @@
-import { Store } from "lucide-react"
-
-import { PlaceholderView } from "@/components/admin/placeholder-view"
+import { MyStoreProducts } from "@/components/store-manager/my-store-products"
 
 export default function MyStorePage() {
-  return (
-    <PlaceholderView
-      dashboardHref="/dashboard/store-manager"
-      description="Store details and product editing will live here."
-      icon={Store}
-      title="My Store"
-    />
-  )
+  return <MyStoreProducts />
 }

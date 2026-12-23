@@ -14,6 +14,7 @@ import {
   PlusCircle,
   Search,
   ShoppingBasket,
+  ShoppingCart,
   Store,
   UserRound,
   X,
@@ -43,6 +44,7 @@ const NAV_ICONS: Record<DashboardNavItem["icon"], LucideIcon> = {
   box: Package,
   plus: PlusCircle,
   orders: ClipboardList,
+  cart: ShoppingCart,
 }
 
 function isActiveNavItem(pathname: string, href: string): boolean {

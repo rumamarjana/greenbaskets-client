@@ -1,7 +1,7 @@
 "use client"
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { Check, LayoutGrid, Search, ShoppingCart } from "lucide-react"
+import { LayoutGrid, Search } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
@@ -15,10 +15,9 @@ import { DashboardApiError } from "@/lib/dashboard-api"
 import {
   fetchShopProducts,
   filterActiveProductsByCategory,
-  formatProductAmount,
-  resolveProductFallbackSrc,
   type ShopProduct,
 } from "@/lib/product-api"
+import { ProductCard } from "./product-card"
 
 function errorMessage(cause: unknown, fallback: string): string {
   return cause instanceof DashboardApiError ? cause.message : fallback
@@ -267,66 +266,13 @@ export function ShopCatalog({
             >
               <AnimatePresence mode="popLayout">
                 {visibleProducts.map((product, index) => (
-                  <motion.article
-                    className="group flex flex-col rounded-2xl border border-[#e6eee7] bg-white p-4 shadow-[0_4px_18px_rgba(20,83,45,0.03)] transition-shadow hover:shadow-[0_12px_28px_rgba(20,83,45,0.09)]"
-                    exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
-                    initial={reducedMotion ? false : { opacity: 0, y: 16, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={
-                      reducedMotion
-                        ? { duration: 0 }
-                        : { duration: 0.3, delay: Math.min(index * 0.04, 0.24) }
-                    }
+                  <ProductCard
+                    isAdded={addedId === product.id}
                     key={product.id}
-                    layout
-                    whileHover={reducedMotion ? undefined : { y: -4 }}
-                  >
-                    <Link
-                      className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
-                      href={`/products/${encodeURIComponent(product.id)}`}
-                    >
-                      <div className="relative mb-3 flex aspect-square items-center justify-center rounded-xl bg-[#f7fbf7] p-3">
-                        <CategoryImage
-                          alt={product.name}
-                          className="size-full object-contain transition-transform duration-300 group-hover:scale-105"
-                          fallbackSrc={resolveProductFallbackSrc(product.name)}
-                          height={220}
-                          imageKey={product.imageKey}
-                          width={220}
-                        />
-                      </div>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="truncate text-[13px] font-semibold text-[#162b20]">
-                          {product.name}
-                        </h3>
-                        <span className="shrink-0 text-[13px] font-bold text-[#162b20]">
-                          {formatProductAmount(product)}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#2f855a]">
-                        <span aria-hidden="true" className="size-1.5 rounded-full bg-[#22c55e]" />
-                        In Stock
-                      </p>
-                    </Link>
-                    <motion.button
-                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#16a34a] px-3 py-2.5 text-[11px] font-bold text-white transition-colors hover:bg-[#15803d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
-                      onClick={() => handleAddToCart(product)}
-                      type="button"
-                      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
-                    >
-                      {addedId === product.id ? (
-                        <>
-                          <Check aria-hidden="true" size={13} />
-                          Added to Cart
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingCart aria-hidden="true" size={13} />
-                          Add to Cart
-                        </>
-                      )}
-                    </motion.button>
-                  </motion.article>
+                    index={index}
+                    onAddToCart={() => handleAddToCart(product)}
+                    product={product}
+                  />
                 ))}
               </AnimatePresence>
             </motion.div>

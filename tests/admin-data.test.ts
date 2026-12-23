@@ -18,6 +18,7 @@ import {
   getNavItemsForRole,
   getRequiredRolesForPath,
   isPathAllowedForRole,
+  isCustomerRole,
   normalizeRole,
 } from "../lib/dashboard-roles.ts"
 
@@ -121,6 +122,9 @@ test("normalizeRole and canonical dashboard mapping follow the documented roles"
   assert.equal(normalizeRole("CUSTOMER"), "CUSTOMER")
   assert.equal(normalizeRole("customer"), "CUSTOMER")
   assert.equal(normalizeRole("DELIVERY_PERSON"), "CUSTOMER")
+  assert.equal(isCustomerRole("CUSTOMER"), true)
+  assert.equal(isCustomerRole("customer"), true)
+  assert.equal(isCustomerRole("DELIVERY_PERSON"), false)
   assert.equal(normalizeRole("unknown"), null)
   assert.equal(normalizeRole(null), null)
 
@@ -160,5 +164,11 @@ test("each role only receives its own navigation links", () => {
   assert.equal(
     CUSTOMER_NAV_ITEMS.some((item) => item.href.startsWith("/dashboard/admin/")),
     false,
+  )
+  assert.equal(
+    CUSTOMER_NAV_ITEMS.some(
+      (item) => item.label === "My Cart" && item.href === "/cart",
+    ),
+    true,
   )
 })

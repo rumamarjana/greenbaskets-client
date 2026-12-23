@@ -16,11 +16,13 @@ import { useState } from "react"
 
 import { CategoryImage } from "@/components/category-image"
 import { useCart } from "@/components/cart/cart-provider"
+import { useDashboardAccess } from "@/hooks/use-dashboard-access"
 import { authClient } from "@/lib/auth-client"
 import {
   formatCartMoney,
   type CartQuoteLine,
 } from "@/lib/cart-api"
+import { isCustomerRole } from "@/lib/dashboard-roles"
 import { resolveProductFallbackSrc } from "@/lib/product-api"
 
 function CartError({
@@ -81,6 +83,49 @@ function CartLoadingState() {
           ))}
         </div>
         <div className="h-64 animate-pulse rounded-2xl border border-[#e6eee7] bg-white p-5" />
+      </div>
+    </div>
+  )
+}
+
+function CartAccessMessage({
+  title,
+  message,
+  href,
+  linkLabel,
+  onRetry,
+}: {
+  title: string
+  message: string
+  href?: string
+  linkLabel?: string
+  onRetry?: () => void
+}) {
+  return (
+    <div
+      className="mx-auto my-10 w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-[#e6eee7] bg-white p-6 text-center shadow-[0_6px_24px_rgba(20,83,45,0.04)] sm:p-8"
+      role={onRetry ? "alert" : undefined}
+    >
+      <h1 className="text-[17px] font-bold text-[#162b20]">{title}</h1>
+      <p className="mt-2 text-[12px] leading-relaxed text-[#7a8b80]">{message}</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-3">
+        {onRetry && (
+          <button
+            className="rounded-lg bg-[#14532d] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#1d683b]"
+            onClick={onRetry}
+            type="button"
+          >
+            Try again
+          </button>
+        )}
+        {href && linkLabel && (
+          <Link
+            className="rounded-lg border border-[#d8e5da] px-4 py-2.5 text-[12px] font-bold text-[#14532d] hover:bg-[#f2f7f2]"
+            href={href}
+          >
+            {linkLabel}
+          </Link>
+        )}
       </div>
     </div>
   )
@@ -254,6 +299,12 @@ export function CartView() {
     clearError,
   } = useCart()
   const { data: session, isPending: sessionPending } = authClient.useSession()
+  const {
+    access,
+    isPending: accessPending,
+    error: accessError,
+    refresh: refreshAccess,
+  } = useDashboardAccess()
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null)
 
   const hasUnavailableItems = items.some((line) => !line.available)
@@ -267,6 +318,42 @@ export function CartView() {
         "Your cart has been re-priced from the latest catalog. Checkout is coming soon.",
       )
     }
+  }
+
+  if (sessionPending || (session?.user && accessPending)) {
+    return (
+      <main className="mx-auto w-full max-w-[1160px] px-4 py-6 sm:px-6 sm:py-8">
+        <CartLoadingState />
+      </main>
+    )
+  }
+
+  if (session?.user && !access) {
+    return (
+      <main>
+        <CartAccessMessage
+          message={accessError ?? "We could not verify your account permissions."}
+          onRetry={refreshAccess}
+          title="Unable to verify cart access"
+        />
+      </main>
+    )
+  }
+
+  if (
+    session?.user &&
+    (access?.role !== "CUSTOMER" || !isCustomerRole(session.user.role))
+  ) {
+    return (
+      <main>
+        <CartAccessMessage
+          href={access?.dashboardPath}
+          linkLabel="Go to my dashboard"
+          message="The cart is available only to customer accounts."
+          title="Customer access required"
+        />
+      </main>
+    )
   }
 
   return (

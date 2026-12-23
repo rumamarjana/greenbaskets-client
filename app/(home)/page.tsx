@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { ArrowRight, ArrowUpRight, Carrot, Milk, PackageCheck, ShoppingBasket, Wheat } from "lucide-react"
+import { FeaturedProducts } from "@/components/customer/featured-products"
 import { HeroSection } from "./hero-section"
 
 const categories = [
@@ -37,6 +38,8 @@ export default function Page() {
           ))}
         </div>
       </section>
+
+      <FeaturedProducts />
 
       <section aria-labelledby="how-title" className="how-section" id="how-it-works">
         <div className="how-icon"><ShoppingBasket aria-hidden="true" size={22} /></div>

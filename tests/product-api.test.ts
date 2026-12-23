@@ -3,6 +3,8 @@ import test from "node:test"
 
 import { CATEGORY_IMAGE_FALLBACK } from "../lib/category-image.ts"
 import {
+  deleteManagedProduct,
+  fetchManagedProducts,
   fetchShopProductById,
   fetchShopProducts,
   filterActiveProductsByCategory,
@@ -10,6 +12,7 @@ import {
   formatProductDiscount,
   formatProductPrice,
   resolveProductFallbackSrc,
+  updateManagedProduct,
   type ShopProduct,
 } from "../lib/product-api.ts"
 
@@ -21,14 +24,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 async function withMockFetch<T>(
-  handler: (url: string) => Response,
+  handler: (url: string, init?: RequestInit) => Response,
   run: () => Promise<T>,
 ): Promise<T> {
   const originalFetch = globalThis.fetch
   const originalServerUrl = process.env.NEXT_PUBLIC_SERVER_URL
   process.env.NEXT_PUBLIC_SERVER_URL = "http://localhost:4000"
-  globalThis.fetch = ((input: RequestInfo | URL) =>
-    Promise.resolve(handler(String(input)))) as typeof fetch
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.resolve(handler(String(input), init))) as typeof fetch
   try {
     return await run()
   } finally {
@@ -53,6 +56,9 @@ const rawActiveProduct = {
   tags: ["fresh", "organic", "fruit"],
   unit: "kg",
   status: "active",
+  storeName: "Green Valley Market",
+  categoryName: "Fresh Produce",
+  isAvailable: true,
 }
 
 const normalizedProduct: ShopProduct = {
@@ -68,6 +74,9 @@ const normalizedProduct: ShopProduct = {
   currency: "BDT",
   unit: "kg",
   tags: ["fresh", "organic", "fruit"],
+  storeName: "Green Valley Market",
+  categoryName: "Fresh Produce",
+  isAvailable: true,
 }
 
 test("fetchShopProducts normalizes live products and skips non-active entries", async () => {
@@ -177,4 +186,86 @@ test("fetchShopProducts rejects an invalid product list", async () => {
       )
     },
   )
+})
+
+test("fetchManagedProducts includes manager drafts and their stock", async () => {
+  const products = await withMockFetch(
+    () =>
+      jsonResponse({
+        data: [
+          { ...rawActiveProduct, stock: 38 },
+          {
+            ...rawActiveProduct,
+            _id: "676a12345678901234567895",
+            name: "Draft Bananas",
+            status: "draft",
+            stock: 11,
+          },
+          {
+            ...rawActiveProduct,
+            _id: "676a12345678901234567896",
+            name: "Invalid stock",
+            stock: "11",
+          },
+        ],
+      }),
+    () => fetchManagedProducts(),
+  )
+
+  assert.deepEqual(
+    products.map(({ id, name, stock }) => ({ id, name, stock })),
+    [
+      { id: rawActiveProduct._id, name: rawActiveProduct.name, stock: 38 },
+      {
+        id: "676a12345678901234567895",
+        name: "Draft Bananas",
+        stock: 11,
+      },
+    ],
+  )
+})
+
+test("manager product mutations use the authenticated product endpoints", async () => {
+  const requests: Array<{ url: string; method: string; body: string | null }> = []
+  await withMockFetch(
+    (url, init) => {
+      requests.push({
+        url,
+        method: init?.method ?? "GET",
+        body: typeof init?.body === "string" ? init.body : null,
+      })
+      return jsonResponse({ data: { success: true } })
+    },
+    async () => {
+      await updateManagedProduct("product-1", {
+        name: "Updated Product",
+        categoryId: "category-1",
+        description: null,
+        imageKey: "",
+        price: "12.50",
+        compareAtPrice: null,
+      })
+      await deleteManagedProduct("product-1")
+    },
+  )
+
+  assert.deepEqual(requests, [
+    {
+      url: "http://localhost:4000/api/v1/products/product-1",
+      method: "PATCH",
+      body: JSON.stringify({
+        name: "Updated Product",
+        categoryId: "category-1",
+        description: null,
+        imageKey: "",
+        price: "12.50",
+        compareAtPrice: null,
+      }),
+    },
+    {
+      url: "http://localhost:4000/api/v1/products/product-1",
+      method: "DELETE",
+      body: null,
+    },
+  ])
 })
