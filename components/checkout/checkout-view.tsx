@@ -4,10 +4,10 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   LoaderCircle,
 } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
 import { useCart } from "@/components/cart/cart-provider"
@@ -20,7 +20,7 @@ import { buildCreateOrderInput, createOrder } from "@/lib/order-api"
 const inputClassName =
   "mt-1.5 w-full rounded-lg border border-[#d8e5da] bg-white px-3 py-2.5 text-[13px] text-[#162b20] outline-none transition-colors placeholder:text-[#9aaba0] focus:border-[#14532d] focus:ring-2 focus:ring-[#14532d]/15"
 
-function CheckoutMessage({
+export function CheckoutMessage({
   title,
   message,
   href,
@@ -99,6 +99,7 @@ function Field({
 }
 
 export function CheckoutView() {
+  const router = useRouter()
   const {
     cart,
     items,
@@ -120,7 +121,6 @@ export function CheckoutView() {
   } = useDashboardAccess()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [orderId, setOrderId] = useState<string | null>(null)
   const quotedCartId = useRef<string | null>(null)
 
   useEffect(() => {
@@ -148,8 +148,8 @@ export function CheckoutView() {
     setIsSubmitting(true)
     try {
       const order = await createOrder(input)
-      setOrderId(order.id)
       await clearCart()
+      router.push(`/payments/${encodeURIComponent(order.id)}`)
     } catch (cause) {
       setSubmitError(
         errorMessage(cause, "We couldn't place your order. Please try again."),
@@ -245,35 +245,7 @@ export function CheckoutView() {
         </Link>
       </div>
 
-      {orderId ? (
-        <div
-          aria-live="polite"
-          className="mx-auto max-w-xl rounded-2xl border border-[#bbf7d0] bg-[#f0fdf4] p-6 text-center shadow-[0_6px_24px_rgba(20,83,45,0.04)] sm:p-8"
-          role="status"
-        >
-          <CheckCircle2
-            aria-hidden="true"
-            className="mx-auto text-[#15803d]"
-            size={36}
-          />
-          <h2 className="mt-4 text-[18px] font-bold text-[#14532d]">
-            Order placed successfully
-          </h2>
-          <p className="mt-2 text-[12px] text-[#4c6053]">
-            Your order has been saved. Payment has not been processed yet.
-          </p>
-          <p className="mt-4 rounded-lg border border-[#bbf7d0] bg-white px-4 py-3 text-[12px] text-[#162b20]">
-            Order ID: <strong className="font-mono">{orderId}</strong>
-          </p>
-          <Link
-            className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-[#14532d] px-5 py-2.5 text-[12px] font-bold text-white transition-colors hover:bg-[#1d683b]"
-            href="/shop"
-          >
-            Continue shopping
-            <ArrowRight aria-hidden="true" size={14} />
-          </Link>
-        </div>
-      ) : isLoading && !cart ? (
+      {isLoading && !cart ? (
         <div
           aria-busy="true"
           className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"

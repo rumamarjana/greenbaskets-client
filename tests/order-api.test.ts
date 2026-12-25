@@ -5,6 +5,7 @@ import type { CartQuoteLine } from "../lib/cart-api.ts"
 import {
   buildCreateOrderInput,
   createOrder,
+  fetchOrder,
   type CreateOrderInput,
 } from "../lib/order-api.ts"
 
@@ -189,6 +190,86 @@ test("createOrder surfaces server errors and rejects responses without an orderI
         (error: unknown) =>
           error instanceof Error &&
           error.message === "The server did not return an order ID.",
+      )
+    },
+  )
+})
+
+const rawOrder = {
+  id: orderId,
+  userId: "customer-1",
+  customer: { userId: "customer-1", name: "Fresh Shopper", email: "shopper@example.com" },
+  storeId: "676a12345678901234567891",
+  items: [
+    {
+      productId,
+      name: "Fresh Organic Apples",
+      unit: "kg",
+      imageKey: null,
+      quantity: 2,
+      unitPrice: { amount: "250.00", currency: "BDT" },
+      lineTotal: { amount: "500.00", currency: "BDT" },
+    },
+  ],
+  pricing: {
+    subtotal: { amount: "500.00", currency: "BDT" },
+    total: { amount: "500.00", currency: "BDT" },
+    currency: "BDT",
+  },
+  deliveryDetails: expectedInput.deliveryDetails,
+  orderStatus: "pending",
+  paymentStatus: "unpaid",
+  createdAt: "2026-12-25T10:00:00.000Z",
+  updatedAt: "2026-12-25T10:00:00.000Z",
+}
+
+test("fetchOrder loads order details and total from the Order API by orderId", async () => {
+  const { result, requests } = await withMockFetch(
+    () => jsonResponse({ data: rawOrder }),
+    () => fetchOrder(orderId),
+  )
+
+  assert.equal(result.id, orderId)
+  assert.equal(result.pricing.total.amount, "500.00")
+  assert.equal(result.pricing.total.currency, "BDT")
+  assert.equal(result.items.length, 1)
+  assert.equal(result.items[0]?.lineTotal.amount, "500.00")
+  assert.equal(result.paymentStatus, "unpaid")
+  assert.deepEqual(requests, [
+    {
+      url: `http://localhost:5000/api/v1/orders/${orderId}`,
+      method: "GET",
+      credentials: "include",
+      body: null,
+    },
+  ])
+})
+
+test("fetchOrder surfaces API errors and rejects invalid order responses", async () => {
+  await withMockFetch(
+    () =>
+      jsonResponse(
+        { error: { code: "FORBIDDEN", message: "You do not have access to this order." } },
+        403,
+      ),
+    async () => {
+      await assert.rejects(
+        () => fetchOrder(orderId),
+        (error: unknown) =>
+          error instanceof Error &&
+          error.message === "You do not have access to this order.",
+      )
+    },
+  )
+
+  await withMockFetch(
+    () => jsonResponse({ data: { id: orderId } }, 200),
+    async () => {
+      await assert.rejects(
+        () => fetchOrder(orderId),
+        (error: unknown) =>
+          error instanceof Error &&
+          error.message === "The server returned an invalid order.",
       )
     },
   )

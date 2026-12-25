@@ -31,6 +31,43 @@ export type CreatedOrder = {
   id: string
 }
 
+export type OrderMoney = {
+  amount: string
+  currency: string
+}
+
+export type OrderItem = {
+  productId: string
+  name: string
+  unit: string
+  imageKey: string | null
+  quantity: number
+  unitPrice: OrderMoney
+  lineTotal: OrderMoney
+}
+
+export type OrderRecord = {
+  id: string
+  userId: string
+  customer: {
+    userId: string
+    name: string
+    email: string
+  }
+  storeId: string
+  items: OrderItem[]
+  pricing: {
+    subtotal: OrderMoney
+    total: OrderMoney
+    currency: string
+  }
+  deliveryDetails: OrderDeliveryDetailsInput
+  orderStatus: string
+  paymentStatus: string
+  createdAt: string
+  updatedAt: string
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -108,6 +145,117 @@ export function buildCreateOrderInput(
       ...(instructions ? { instructions } : {}),
     },
   }
+}
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : ""
+}
+
+function toOrderMoney(value: unknown, currency: string): OrderMoney {
+  const record = asRecord(value)
+  return {
+    amount: asString(record?.amount),
+    currency: asString(record?.currency) || currency,
+  }
+}
+
+function toOrderItem(value: unknown, currency: string): OrderItem | null {
+  const record = asRecord(value)
+  const productId = asString(record?.productId)
+  const quantity = record?.quantity
+  if (
+    !record ||
+    !productId ||
+    typeof quantity !== "number" ||
+    !Number.isInteger(quantity) ||
+    quantity < 1
+  ) {
+    return null
+  }
+  return {
+    productId,
+    name: asString(record.name),
+    unit: asString(record.unit),
+    imageKey: typeof record.imageKey === "string" ? record.imageKey : null,
+    quantity,
+    unitPrice: toOrderMoney(record.unitPrice, currency),
+    lineTotal: toOrderMoney(record.lineTotal, currency),
+  }
+}
+
+function toOrderRecord(value: unknown): OrderRecord | null {
+  const record = asRecord(value)
+  const pricing = asRecord(record?.pricing)
+  const customer = asRecord(record?.customer)
+  const delivery = asRecord(record?.deliveryDetails)
+  const address = asRecord(delivery?.address)
+  const contact = asRecord(delivery?.contact)
+  const id = asString(record?.id)
+  const currency = asString(pricing?.currency)
+  if (!record || !id || !currency || !Array.isArray(record.items)) {
+    return null
+  }
+  const items = record.items
+    .map((item) => toOrderItem(item, currency))
+    .filter((item): item is OrderItem => item !== null)
+  if (items.length === 0 || !address || !contact) {
+    return null
+  }
+
+  return {
+    id,
+    userId: asString(record.userId),
+    customer: {
+      userId: asString(customer?.userId),
+      name: asString(customer?.name),
+      email: asString(customer?.email),
+    },
+    storeId: asString(record.storeId),
+    items,
+    pricing: {
+      subtotal: toOrderMoney(pricing?.subtotal, currency),
+      total: toOrderMoney(pricing?.total, currency),
+      currency,
+    },
+    deliveryDetails: {
+      address: {
+        line1: asString(address.line1),
+        ...(asString(address.line2) ? { line2: asString(address.line2) } : {}),
+        city: asString(address.city),
+        ...(asString(address.region) ? { region: asString(address.region) } : {}),
+        postalCode: asString(address.postalCode),
+        country: asString(address.country),
+      },
+      contact: {
+        name: asString(contact.name),
+        phone: asString(contact.phone),
+        ...(asString(contact.email) ? { email: asString(contact.email) } : {}),
+      },
+      ...(asString(delivery?.instructions)
+        ? { instructions: asString(delivery?.instructions) }
+        : {}),
+    },
+    orderStatus: asString(record.orderStatus),
+    paymentStatus: asString(record.paymentStatus),
+    createdAt: asString(record.createdAt),
+    updatedAt: asString(record.updatedAt),
+  }
+}
+
+/** Fetches an order by ID from the existing Order API for review. */
+export async function fetchOrder(orderId: string): Promise<OrderRecord> {
+  const data = await requestJson(
+    `/orders/${encodeURIComponent(orderId)}`,
+  )
+  const order = toOrderRecord(data)
+  if (!order) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid order.",
+    )
+  }
+  return order
 }
 
 /** Calls the existing Order API, which persists to MongoDB and returns the order ID. */
