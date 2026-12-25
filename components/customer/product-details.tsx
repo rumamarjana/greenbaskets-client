@@ -137,11 +137,11 @@ export function ProductDetails({
     router.replace(buildProductHref(productId), { scroll: false })
     void addItem(product, intent.quantity).then((added) => {
       if (added) {
-        setFeedback(
-          intent.action === "buy-now"
-            ? "Added to cart — checkout is coming soon."
-            : `Added ${intent.quantity} × ${product.name} to cart`,
-        )
+        if (intent.action === "buy-now") {
+          router.push("/cart")
+          return
+        }
+        setFeedback(`Added ${intent.quantity} × ${product.name} to cart`)
       }
     })
   }, [
@@ -180,11 +180,11 @@ export function ProductDetails({
       () => addItem(product, quantity),
     )
     if (added) {
-      setFeedback(
-        action === "buy-now"
-          ? "Added to cart — checkout is coming soon."
-          : `Added ${quantity} × ${product.name} to cart`,
-      )
+      if (action === "buy-now") {
+        router.push("/cart")
+        return
+      }
+      setFeedback(`Added ${quantity} × ${product.name} to cart`)
     }
   }
 
