@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useState } from "react"
+import { useRouter } from "next/navigation"
 
 import { CategoryImage } from "@/components/category-image"
 import { useCart } from "@/components/cart/cart-provider"
@@ -282,6 +282,7 @@ function CartLineItem({
 }
 
 export function CartView() {
+  const router = useRouter()
   const {
     cart,
     items,
@@ -305,18 +306,13 @@ export function CartView() {
     error: accessError,
     refresh: refreshAccess,
   } = useDashboardAccess()
-  const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null)
-
   const hasUnavailableItems = items.some((line) => !line.available)
   const displayCurrency = currency || cart?.quote.currency || "BDT"
 
   async function handleProceedToCheckout() {
-    setCheckoutNotice(null)
     const refreshed = await refreshQuote()
     if (refreshed) {
-      setCheckoutNotice(
-        "Your cart has been re-priced from the latest catalog. Checkout is coming soon.",
-      )
+      router.push("/checkout")
     }
   }
 
@@ -424,11 +420,9 @@ export function CartView() {
                   key={line.productId}
                   line={line}
                   onChangeQuantity={(productId, quantity) => {
-                    setCheckoutNotice(null)
                     void updateQuantity(productId, quantity)
                   }}
                   onRemove={(productId) => {
-                    setCheckoutNotice(null)
                     void removeItem(productId)
                   }}
                 />
@@ -478,15 +472,6 @@ export function CartView() {
             {hasUnavailableItems && (
               <p className="mt-2 text-center text-[11px] font-medium text-[#b42318]">
                 Remove unavailable items before proceeding.
-              </p>
-            )}
-            {checkoutNotice && (
-              <p
-                aria-live="polite"
-                className="mt-3 rounded-lg bg-[#eef7f0] px-3 py-2 text-[11px] font-medium text-[#14532d]"
-                role="status"
-              >
-                {checkoutNotice}
               </p>
             )}
             <Link
