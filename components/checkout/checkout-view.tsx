@@ -346,7 +346,7 @@ export function CheckoutView() {
                   maxLength={20}
                   minLength={3}
                   name="postalCode"
-                  pattern="[A-Za-z0-9][A-Za-z0-9 -]*[A-Za-z0-9]"
+                  pattern="[A-Za-z0-9][A-Za-z0-9 \-]*[A-Za-z0-9]"
                   placeholder="1207"
                   required
                 />
@@ -388,7 +388,7 @@ export function CheckoutView() {
                   maxLength={20}
                   minLength={7}
                   name="contactPhone"
-                  pattern="\+?[0-9\s()-]+"
+                  pattern="\+?[0-9\s\(\)\-]+"
                   placeholder="+8801712345678"
                   required
                 />

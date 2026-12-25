@@ -16,6 +16,7 @@ import { authClient } from "@/lib/auth-client"
 import { errorMessage, formatCartMoney } from "@/lib/cart-api"
 import { isCustomerRole } from "@/lib/dashboard-roles"
 import { fetchOrder, type OrderRecord } from "@/lib/order-api"
+import { initPayment } from "@/lib/payment-api"
 
 export function PaymentView({ orderId }: { orderId: string }) {
   const { data: session, isPending: sessionPending } = authClient.useSession()
@@ -29,6 +30,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [payNotice, setPayNotice] = useState<string | null>(null)
+  const [isPaying, setIsPaying] = useState(false)
 
   useEffect(() => {
     if (sessionPending || (session?.user && accessPending)) {
@@ -56,6 +58,22 @@ export function PaymentView({ orderId }: { orderId: string }) {
       cancelled = true
     }
   }, [sessionPending, session?.user, accessPending, access, orderId])
+
+  const handlePayNow = useCallback(async () => {
+    if (!order) return
+    setPayNotice(null)
+    setIsPaying(true)
+    try {
+      const gatewayUrl = await initPayment(order.id)
+      window.location.assign(gatewayUrl)
+    } catch (cause) {
+      setPayNotice(
+        errorMessage(cause, "We couldn't start payment. Please try again."),
+      )
+    } finally {
+      setIsPaying(false)
+    }
+  }, [order])
 
   const retryLoadOrder = useCallback(async () => {
     setIsLoading(true)
@@ -273,12 +291,19 @@ export function PaymentView({ orderId }: { orderId: string }) {
 
             {payNotice && (
               <div
-                aria-live="polite"
-                className="flex items-start gap-2.5 rounded-xl border border-[#fed7aa] bg-[#fff7ed] px-4 py-3 text-[12px] font-medium text-[#9a3412]"
-                role="status"
+                aria-live="assertive"
+                className="flex items-start gap-2.5 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-[#b42318]"
+                role="alert"
               >
                 <AlertCircle aria-hidden="true" className="mt-0.5 shrink-0" size={15} />
-                <span>{payNotice}</span>
+                <span className="flex-1">{payNotice}</span>
+                <button
+                  className="shrink-0 font-bold underline"
+                  onClick={() => setPayNotice(null)}
+                  type="button"
+                >
+                  Dismiss
+                </button>
               </div>
             )}
           </section>
@@ -303,17 +328,20 @@ export function PaymentView({ orderId }: { orderId: string }) {
             </dl>
 
             <button
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532d] px-4 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#1d683b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
-              onClick={() =>
-                setPayNotice("Payment gateway is not connected yet. No payment was taken.")
-              }
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532d] px-4 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#1d683b] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
+              disabled={isPaying}
+              onClick={() => void handlePayNow()}
               type="button"
             >
-              <CreditCard aria-hidden="true" size={16} />
-              Pay Now
+              {isPaying ? (
+                <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
+              ) : (
+                <CreditCard aria-hidden="true" size={16} />
+              )}
+              {isPaying ? "Starting payment..." : "Pay Now"}
             </button>
             <p className="mt-3 text-center text-[11px] font-medium text-[#7a8b80]">
-              Payment will be processed when a gateway is connected.
+              You will be redirected to the payment gateway to complete payment.
             </p>
           </aside>
         </div>

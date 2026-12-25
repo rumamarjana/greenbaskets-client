@@ -52,10 +52,11 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : ""
 }
 
-export async function requestJson(
+/** Sends an authenticated API request and returns the full JSON payload. */
+export async function requestPayload(
   path: string,
   init?: RequestInit,
-): Promise<unknown> {
+): Promise<Record<string, unknown> | null> {
   let response: Response
   try {
     response = await fetch(`${getServerUrl()}/api/v1${path}`, {
@@ -81,6 +82,14 @@ export async function requestJson(
     )
   }
 
+  return payload
+}
+
+export async function requestJson(
+  path: string,
+  init?: RequestInit,
+): Promise<unknown> {
+  const payload = await requestPayload(path, init)
   return payload?.data ?? null
 }
 
