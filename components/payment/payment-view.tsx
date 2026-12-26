@@ -64,7 +64,14 @@ export function PaymentView({ orderId }: { orderId: string }) {
     setPayNotice(null)
     setIsPaying(true)
     try {
-      const gatewayUrl = await initPayment(order.id)
+      const gatewayUrl = await initPayment({
+        orderId: order.id,
+        items: order.items.map(({ productId, quantity }) => ({
+          productId,
+          quantity,
+        })),
+        deliveryDetails: order.deliveryDetails,
+      })
       window.location.assign(gatewayUrl)
     } catch (cause) {
       setPayNotice(

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { initPayment } from "../lib/payment-api.ts"
+import { initPayment, type PaymentInitInput } from "../lib/payment-api.ts"
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -14,6 +14,7 @@ type RecordedRequest = {
   url: string
   method: string
   credentials?: RequestCredentials
+  body: unknown
 }
 
 async function withMockFetch<T>(
@@ -29,6 +30,7 @@ async function withMockFetch<T>(
       url: String(input),
       method: init?.method ?? "GET",
       credentials: init?.credentials,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
     }
     requests.push(request)
     return handler(request)
@@ -47,19 +49,36 @@ async function withMockFetch<T>(
 
 const orderId = "676a12345678901234567899"
 const gatewayUrl = "https://sandbox.sslcommerz.com/gwprocess/v4/api.php"
+const input: PaymentInitInput = {
+  orderId,
+  items: [{ productId: "676a12345678901234567892", quantity: 2 }],
+  deliveryDetails: {
+    address: {
+      line1: "12 Green Road",
+      city: "Dhaka",
+      postalCode: "1207",
+      country: "BD",
+    },
+    contact: {
+      name: "Fresh Shopper",
+      phone: "+8801712345678",
+    },
+  },
+}
 
-test("initPayment calls the existing payment/init endpoint with orderId and returns the gateway URL", async () => {
+test("initPayment POSTs order context to payment/init and returns the gateway URL", async () => {
   const { result, requests } = await withMockFetch(
     () => jsonResponse({ success: true, url: gatewayUrl, res: { status: "VALID" } }),
-    () => initPayment(orderId),
+    () => initPayment(input),
   )
 
   assert.equal(result, gatewayUrl)
   assert.deepEqual(requests, [
     {
-      url: `http://localhost:5000/api/v1/payments/init?orderId=${orderId}`,
-      method: "GET",
+      url: "http://localhost:5000/api/v1/payments/init",
+      method: "POST",
       credentials: "include",
+      body: input,
     },
   ])
 })
@@ -69,7 +88,7 @@ test("initPayment surfaces server errors and rejects responses without a payment
     () => jsonResponse({ error: { code: "REQUEST_FAILED", message: "Payment init failed." } }, 500),
     async () => {
       await assert.rejects(
-        () => initPayment(orderId),
+        () => initPayment(input),
         (error: unknown) =>
           error instanceof Error && error.message === "Payment init failed.",
       )
@@ -80,7 +99,7 @@ test("initPayment surfaces server errors and rejects responses without a payment
     () => jsonResponse({ success: false }),
     async () => {
       await assert.rejects(
-        () => initPayment(orderId),
+        () => initPayment(input),
         (error: unknown) =>
           error instanceof Error &&
           error.message === "The server did not return a valid payment URL.",
@@ -92,7 +111,7 @@ test("initPayment surfaces server errors and rejects responses without a payment
     () => jsonResponse({ success: true, res: { failedreason: "Duplicate tran_id found" } }),
     async () => {
       await assert.rejects(
-        () => initPayment(orderId),
+        () => initPayment(input),
         (error: unknown) =>
           error instanceof Error &&
           error.message === "Duplicate tran_id found",

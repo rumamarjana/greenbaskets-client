@@ -1,10 +1,19 @@
 import { DashboardApiError, requestPayload } from "./dashboard-api.ts"
+import type { OrderDeliveryDetailsInput } from "./order-api.ts"
 
-/** Calls the existing server-side payment initialization endpoint with the order ID. */
-export async function initPayment(orderId: string): Promise<string> {
-  const payload = await requestPayload(
-    `/payments/init?orderId=${encodeURIComponent(orderId)}`,
-  )
+export type PaymentInitInput = {
+  orderId: string
+  items: { productId: string; quantity: number }[]
+  deliveryDetails: OrderDeliveryDetailsInput
+}
+
+/** Calls the existing server-side payment initialization endpoint with order context. */
+export async function initPayment(input: PaymentInitInput): Promise<string> {
+  const payload = await requestPayload("/payments/init", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  })
   const url = typeof payload?.url === "string" ? payload.url.trim() : ""
   if (!/^https?:\/\//i.test(url)) {
     const gatewayResult = payload?.res
