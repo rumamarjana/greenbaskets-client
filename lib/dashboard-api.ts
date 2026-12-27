@@ -79,6 +79,41 @@ export type AdminOverview = {
   topProducts: AdminTopProduct[]
 }
 
+export type StoreMoney = {
+  amount: string
+  currency: string
+}
+
+export type StoreProductSummary = {
+  id: string
+  name: string
+  price: StoreMoney
+  unit: string
+  stock: number
+  image: string | null
+}
+
+export type StoreOrderStatusCount = {
+  status: string
+  count: number
+}
+
+export type StoreOverview = {
+  storeId: string | null
+  storeName: string | null
+  totalProducts: number
+  availableProducts: number
+  lowStockProducts: number
+  outOfStockProducts: number
+  totalOrders: number
+  pendingOrders: number
+  completedOrders: number
+  totalSales: StoreMoney
+  salesByCurrency: StoreMoney[]
+  orderStatusBreakdown: StoreOrderStatusCount[]
+  products: StoreProductSummary[]
+}
+
 export class DashboardApiError extends Error {
   readonly status: number
   readonly code: string
@@ -223,6 +258,63 @@ export async function fetchAdminOverview(): Promise<AdminOverview> {
     topProducts: data.topProducts
       .map(asTopProduct)
       .filter((product): product is AdminTopProduct => product !== null),
+  }
+}
+
+function asStoreProduct(value: unknown): StoreProductSummary | null {
+  const record = asRecord(value)
+  if (!record || !asString(record.id)) return null
+  return {
+    id: asString(record.id),
+    name: asString(record.name),
+    price: asMoney(record.price),
+    unit: asString(record.unit),
+    stock: asCount(record.stock),
+    image: typeof record.image === "string" && record.image.length > 0
+      ? record.image
+      : null,
+  }
+}
+
+function asStoreStatusCount(value: unknown): StoreOrderStatusCount | null {
+  const record = asRecord(value)
+  if (!record || !asString(record.status)) return null
+  return { status: asString(record.status), count: asCount(record.count) }
+}
+
+export async function fetchStoreOverview(): Promise<StoreOverview> {
+  const data = asRecord(await requestJson("/store-manager/overview"))
+  if (
+    !data ||
+    !Array.isArray(data.products) ||
+    !Array.isArray(data.orderStatusBreakdown) ||
+    !Array.isArray(data.salesByCurrency)
+  ) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid store overview response.",
+    )
+  }
+
+  return {
+    storeId: typeof data.storeId === "string" ? data.storeId : null,
+    storeName: typeof data.storeName === "string" ? data.storeName : null,
+    totalProducts: asCount(data.totalProducts),
+    availableProducts: asCount(data.availableProducts),
+    lowStockProducts: asCount(data.lowStockProducts),
+    outOfStockProducts: asCount(data.outOfStockProducts),
+    totalOrders: asCount(data.totalOrders),
+    pendingOrders: asCount(data.pendingOrders),
+    completedOrders: asCount(data.completedOrders),
+    totalSales: asMoney(data.totalSales),
+    salesByCurrency: data.salesByCurrency.map(asMoney),
+    orderStatusBreakdown: data.orderStatusBreakdown
+      .map(asStoreStatusCount)
+      .filter((entry): entry is StoreOrderStatusCount => entry !== null),
+    products: data.products
+      .map(asStoreProduct)
+      .filter((product): product is StoreProductSummary => product !== null),
   }
 }
 
