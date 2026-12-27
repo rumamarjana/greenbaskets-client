@@ -1,14 +1,5 @@
-import { ClipboardList } from "lucide-react"
-
-import { PlaceholderView } from "@/components/admin/placeholder-view"
+import { ManageOrders } from "@/components/store-manager/manage-orders"
 
 export default function ManageOrdersPage() {
-  return (
-    <PlaceholderView
-      dashboardHref="/dashboard/store-manager"
-      description="Store order management and fulfillment will live here."
-      icon={ClipboardList}
-      title="Manage Orders"
-    />
-  )
+  return <ManageOrders />
 }

@@ -1,6 +1,8 @@
 import type { CartQuoteLine } from "./cart-api.ts"
 import { DashboardApiError, requestJson } from "./dashboard-api.ts"
 
+export { DashboardApiError }
+
 export type OrderAddressInput = {
   line1: string
   line2?: string
@@ -268,6 +270,70 @@ export async function fetchOrder(orderId: string): Promise<OrderRecord> {
       0,
       "INVALID_RESPONSE",
       "The server returned an invalid order.",
+    )
+  }
+  return order
+}
+
+export const MANAGER_ORDER_STATUSES = [
+  "pending",
+  "processing",
+  "ready_for_delivery",
+  "delivered",
+  "cancelled",
+] as const
+export type ManagerOrderStatus = (typeof MANAGER_ORDER_STATUSES)[number]
+
+/** Fetches all orders for the authenticated manager's assigned store. */
+export async function fetchManagerOrders(): Promise<OrderRecord[]> {
+  const data = await requestJson("/orders/manager")
+  if (!Array.isArray(data)) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid store order list.",
+    )
+  }
+  return data
+    .map(toOrderRecord)
+    .filter((order): order is OrderRecord => order !== null)
+}
+
+/** Fetches a single order owned by the authenticated manager's assigned store. */
+export async function fetchManagerOrder(orderId: string): Promise<OrderRecord> {
+  const data = await requestJson(
+    `/orders/manager/${encodeURIComponent(orderId)}`,
+  )
+  const order = toOrderRecord(data)
+  if (!order) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid store order.",
+    )
+  }
+  return order
+}
+
+/** Updates the status of an order owned by the authenticated manager's store. */
+export async function updateManagerOrderStatus(
+  orderId: string,
+  orderStatus: ManagerOrderStatus,
+): Promise<OrderRecord> {
+  const data = await requestJson(
+    `/orders/manager/${encodeURIComponent(orderId)}/status`,
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ orderStatus }),
+    },
+  )
+  const order = toOrderRecord(data)
+  if (!order) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid updated order.",
     )
   }
   return order
