@@ -114,6 +114,31 @@ export type StoreOverview = {
   products: StoreProductSummary[]
 }
 
+export type CustomerMoney = {
+  amount: string
+  currency: string
+}
+
+export type CustomerOrderSummary = {
+  id: string
+  storeId: string
+  orderStatus: string
+  paymentStatus: string
+  total: CustomerMoney
+  itemCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type CustomerOverview = {
+  totalOrders: number
+  totalSpending: CustomerMoney
+  spendingByCurrency: CustomerMoney[]
+  pendingOrders: number
+  deliveredOrders: number
+  recentOrders: CustomerOrderSummary[]
+}
+
 export class DashboardApiError extends Error {
   readonly status: number
   readonly code: string
@@ -315,6 +340,47 @@ export async function fetchStoreOverview(): Promise<StoreOverview> {
     products: data.products
       .map(asStoreProduct)
       .filter((product): product is StoreProductSummary => product !== null),
+  }
+}
+
+function asCustomerOrder(value: unknown): CustomerOrderSummary | null {
+  const record = asRecord(value)
+  if (!record || !asString(record.id)) return null
+  return {
+    id: asString(record.id),
+    storeId: asString(record.storeId),
+    orderStatus: asString(record.orderStatus),
+    paymentStatus: asString(record.paymentStatus),
+    total: asMoney(record.total),
+    itemCount: asCount(record.itemCount),
+    createdAt: asString(record.createdAt),
+    updatedAt: asString(record.updatedAt),
+  }
+}
+
+export async function fetchCustomerOverview(): Promise<CustomerOverview> {
+  const data = asRecord(await requestJson("/customer/overview"))
+  if (
+    !data ||
+    !Array.isArray(data.spendingByCurrency) ||
+    !Array.isArray(data.recentOrders)
+  ) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid customer overview response.",
+    )
+  }
+
+  return {
+    totalOrders: asCount(data.totalOrders),
+    totalSpending: asMoney(data.totalSpending),
+    spendingByCurrency: data.spendingByCurrency.map(asMoney),
+    pendingOrders: asCount(data.pendingOrders),
+    deliveredOrders: asCount(data.deliveredOrders),
+    recentOrders: data.recentOrders
+      .map(asCustomerOrder)
+      .filter((order): order is CustomerOrderSummary => order !== null),
   }
 }
 
