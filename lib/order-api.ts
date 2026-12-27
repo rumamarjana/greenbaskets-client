@@ -242,6 +242,21 @@ function toOrderRecord(value: unknown): OrderRecord | null {
   }
 }
 
+/** Fetches all orders belonging to the authenticated customer. */
+export async function fetchCustomerOrders(): Promise<OrderRecord[]> {
+  const data = await requestJson("/orders")
+  if (!Array.isArray(data)) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid order list.",
+    )
+  }
+  return data
+    .map(toOrderRecord)
+    .filter((order): order is OrderRecord => order !== null)
+}
+
 /** Fetches an order by ID from the existing Order API for review. */
 export async function fetchOrder(orderId: string): Promise<OrderRecord> {
   const data = await requestJson(

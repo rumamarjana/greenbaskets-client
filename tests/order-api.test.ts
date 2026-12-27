@@ -5,6 +5,7 @@ import type { CartQuoteLine } from "../lib/cart-api.ts"
 import {
   buildCreateOrderInput,
   createOrder,
+  fetchCustomerOrders,
   fetchOrder,
   type CreateOrderInput,
 } from "../lib/order-api.ts"
@@ -222,6 +223,61 @@ const rawOrder = {
   createdAt: "2026-12-25T10:00:00.000Z",
   updatedAt: "2026-12-25T10:00:00.000Z",
 }
+
+test("fetchCustomerOrders loads the authenticated customer's orders from the Order API", async () => {
+  const { result, requests } = await withMockFetch(
+    () => jsonResponse({ data: [rawOrder, { ...rawOrder, id: "676a12345678901234567898" }] }),
+    () => fetchCustomerOrders(),
+  )
+
+  assert.equal(result.length, 2)
+  assert.equal(result[0]?.id, orderId)
+  assert.equal(result[0]?.items[0]?.quantity, 2)
+  assert.equal(result[0]?.pricing.total.amount, "500.00")
+  assert.equal(result[0]?.createdAt, "2026-12-25T10:00:00.000Z")
+  assert.deepEqual(requests, [
+    {
+      url: "http://localhost:5000/api/v1/orders",
+      method: "GET",
+      credentials: "include",
+      body: null,
+    },
+  ])
+})
+
+test("fetchCustomerOrders handles empty lists, API errors, and invalid responses", async () => {
+  const empty = await withMockFetch(() => jsonResponse({ data: [] }), () =>
+    fetchCustomerOrders(),
+  )
+  assert.deepEqual(empty.result, [])
+
+  await withMockFetch(
+    () =>
+      jsonResponse(
+        { error: { code: "UNAUTHORIZED", message: "Authentication required." } },
+        401,
+      ),
+    async () => {
+      await assert.rejects(
+        () => fetchCustomerOrders(),
+        (error: unknown) =>
+          error instanceof Error && error.message === "Authentication required.",
+      )
+    },
+  )
+
+  await withMockFetch(
+    () => jsonResponse({ data: { id: orderId } }, 200),
+    async () => {
+      await assert.rejects(
+        () => fetchCustomerOrders(),
+        (error: unknown) =>
+          error instanceof Error &&
+          error.message === "The server returned an invalid order list.",
+      )
+    },
+  )
+})
 
 test("fetchOrder loads order details and total from the Order API by orderId", async () => {
   const { result, requests } = await withMockFetch(
