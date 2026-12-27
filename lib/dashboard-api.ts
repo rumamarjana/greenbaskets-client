@@ -18,6 +18,67 @@ export type ManagedUser = {
   isActive: boolean
 }
 
+export type AdminMoney = {
+  amount: string
+  currency: string
+}
+
+export type AdminOrderSummary = {
+  id: string
+  userId: string
+  customer?: {
+    userId?: string
+    name?: string
+    email?: string
+  }
+  storeId: string
+  orderStatus: string
+  paymentStatus: string
+  pricing: {
+    subtotal: AdminMoney
+    total: AdminMoney
+    currency: string
+  }
+  itemCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type AdminMonthlyPoint = {
+  month: string
+  label: string
+  revenue: AdminMoney
+  orders: number
+}
+
+export type AdminOrderStatusCount = {
+  status: string
+  count: number
+}
+
+export type AdminTopProduct = {
+  productId: string
+  name: string
+  unitsSold: number
+  revenue: AdminMoney
+}
+
+export type AdminOverview = {
+  totalUsers: number
+  customers: number
+  storeManagers: number
+  activeStores: number
+  products: number
+  orders: number
+  confirmedOrders: number
+  successfulPaymentRevenue: AdminMoney
+  revenueByCurrency: AdminMoney[]
+  latestOrders: AdminOrderSummary[]
+  monthlyTrend: AdminMonthlyPoint[]
+  orderStatusBreakdown: AdminOrderStatusCount[]
+  topProducts: AdminTopProduct[]
+}
+
 export class DashboardApiError extends Error {
   readonly status: number
   readonly code: string
@@ -50,6 +111,119 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : ""
+}
+
+function asCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0
+}
+
+function asMoney(value: unknown): AdminMoney {
+  const record = asRecord(value)
+  return {
+    amount: asString(record?.amount),
+    currency: asString(record?.currency) || "BDT",
+  }
+}
+
+function asAdminOrder(value: unknown): AdminOrderSummary | null {
+  const record = asRecord(value)
+  if (!record) return null
+  const pricing = asRecord(record.pricing) ?? {}
+  const customer = asRecord(record.customer)
+  return {
+    id: asString(record.id),
+    userId: asString(record.userId),
+    ...(customer
+      ? {
+          customer: {
+            userId: asString(customer.userId),
+            name: asString(customer.name),
+            email: asString(customer.email),
+          },
+        }
+      : {}),
+    storeId: asString(record.storeId),
+    orderStatus: asString(record.orderStatus),
+    paymentStatus: asString(record.paymentStatus),
+    pricing: {
+      subtotal: asMoney(pricing.subtotal),
+      total: asMoney(pricing.total),
+      currency: asString(pricing.currency) || "BDT",
+    },
+    itemCount: asCount(record.itemCount),
+    createdAt: asString(record.createdAt),
+    updatedAt: asString(record.updatedAt),
+  }
+}
+
+function asMonthlyPoint(value: unknown): AdminMonthlyPoint | null {
+  const record = asRecord(value)
+  if (!record || !asString(record.month) || !asString(record.label)) return null
+  return {
+    month: asString(record.month),
+    label: asString(record.label),
+    revenue: asMoney(record.revenue),
+    orders: asCount(record.orders),
+  }
+}
+
+function asOrderStatusCount(value: unknown): AdminOrderStatusCount | null {
+  const record = asRecord(value)
+  if (!record || !asString(record.status)) return null
+  return { status: asString(record.status), count: asCount(record.count) }
+}
+
+function asTopProduct(value: unknown): AdminTopProduct | null {
+  const record = asRecord(value)
+  if (!record || !asString(record.name)) return null
+  return {
+    productId: asString(record.productId),
+    name: asString(record.name),
+    unitsSold: asCount(record.unitsSold),
+    revenue: asMoney(record.revenue),
+  }
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverview> {
+  const data = asRecord(await requestJson("/admin/overview"))
+  if (
+    !data ||
+    !Array.isArray(data.latestOrders) ||
+    !Array.isArray(data.monthlyTrend) ||
+    !Array.isArray(data.orderStatusBreakdown) ||
+    !Array.isArray(data.topProducts) ||
+    !Array.isArray(data.revenueByCurrency)
+  ) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid admin overview response.",
+    )
+  }
+
+  return {
+    totalUsers: asCount(data.totalUsers),
+    customers: asCount(data.customers),
+    storeManagers: asCount(data.storeManagers),
+    activeStores: asCount(data.activeStores),
+    products: asCount(data.products),
+    orders: asCount(data.orders),
+    confirmedOrders: asCount(data.confirmedOrders),
+    successfulPaymentRevenue: asMoney(data.successfulPaymentRevenue),
+    revenueByCurrency: data.revenueByCurrency.map(asMoney),
+    latestOrders: data.latestOrders
+      .map(asAdminOrder)
+      .filter((order): order is AdminOrderSummary => order !== null),
+    monthlyTrend: data.monthlyTrend
+      .map(asMonthlyPoint)
+      .filter((point): point is AdminMonthlyPoint => point !== null),
+    orderStatusBreakdown: data.orderStatusBreakdown
+      .map(asOrderStatusCount)
+      .filter((entry): entry is AdminOrderStatusCount => entry !== null),
+    topProducts: data.topProducts
+      .map(asTopProduct)
+      .filter((product): product is AdminTopProduct => product !== null),
+  }
 }
 
 /** Sends an authenticated API request and returns the full JSON payload. */

@@ -158,6 +158,18 @@ export function formatCurrency(amount: number): string {
   return `$${amount.toFixed(2)}`
 }
 
+/** Formats a server-derived decimal amount with its ISO-4217 currency code. */
+export function formatAdminMoney(amount: string, currency: string): string {
+  const numeric = Number(amount)
+  const formatted = Number.isFinite(numeric)
+    ? numeric.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : amount
+  return currency === "USD" ? `$${formatted}` : `${currency} ${formatted}`
+}
+
 export type RevenuePeriod = "This Month" | "Last Month" | "This Week"
 
 export type RevenuePoint = {
