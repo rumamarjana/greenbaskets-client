@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react"
 
+import { AiGroceryAssistant } from "@/components/customer/ai-grocery-assistant"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { useSignOut } from "@/hooks/use-sign-out"
 import { useDashboardAccess } from "@/hooks/use-dashboard-access"
@@ -20,6 +21,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
       user={user}
     >
       {children}
+      <AiGroceryAssistant />
     </DashboardShell>
   )
 }

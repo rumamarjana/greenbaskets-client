@@ -15,6 +15,7 @@ import {
   Truck,
   Wheat,
 } from "lucide-react"
+import { AiGroceryAssistant } from "@/components/customer/ai-grocery-assistant"
 import { FeaturedProducts } from "@/components/customer/featured-products"
 import { NewsletterSignup } from "@/components/customer/newsletter-signup"
 import { HeroSection } from "./hero-section"
@@ -199,6 +200,7 @@ export default function Page() {
         </div>
       </section>
 
+      <AiGroceryAssistant />
       <NewsletterSignup />
     </main>
   )
