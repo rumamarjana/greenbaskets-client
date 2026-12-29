@@ -20,6 +20,7 @@ import {
   type ShopProductPagination,
   type ShopProductSort,
 } from "@/lib/product-api"
+import { SHOP_STORES, type ShopStoreOption } from "@/lib/store-data"
 import { ProductCard } from "./product-card"
 
 const PAGE_SIZE = 12
@@ -94,7 +95,7 @@ export function ShopCatalog({
   initialCategoryId?: string
 }) {
   const [categories, setCategories] = useState<Category[]>([])
-  const [stores, setStores] = useState<Array<{ id: string; name: string }>>([])
+  const [stores] = useState<ShopStoreOption[]>([...SHOP_STORES])
   const [products, setProducts] = useState<ShopProduct[]>([])
   const [pagination, setPagination] = useState<ShopProductPagination | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
@@ -126,9 +127,8 @@ export function ShopCatalog({
       if (cancelled) {
         return
       }
-      const productsWithCategories = catalog?.data ?? []
       const productCategoryIds = new Set(
-        productsWithCategories
+        (catalog?.data ?? [])
           .map((product) => product.categoryId?.toLowerCase())
           .filter((id): id is string => Boolean(id)),
       )
@@ -138,18 +138,6 @@ export function ShopCatalog({
               productCategoryIds.has(category.id.toLowerCase()),
             )
           : (loadedCategories ?? []),
-      )
-
-      const byStore = new Map<string, string>()
-      for (const product of productsWithCategories) {
-        if (product.storeId) {
-          byStore.set(product.storeId, product.storeName || product.storeId)
-        }
-      }
-      setStores(
-        Array.from(byStore, ([id, name]) => ({ id, name })).sort((a, b) =>
-          a.name.localeCompare(b.name),
-        ),
       )
     })
     return () => {

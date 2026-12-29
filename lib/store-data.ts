@@ -1,5 +1,17 @@
 import type { AdminStat } from "./admin-data"
 
+export type ShopStoreOption = {
+  id: string
+  name: string
+}
+
+/** Store options for the Shop filter, mapped to their MongoDB store IDs. */
+export const SHOP_STORES: readonly ShopStoreOption[] = [
+  { id: "6b2c2317e7999152bc8886e3", name: "Fresh Mart" },
+  { id: "6b2c2317e7999152bc8886e4", name: "Daily Grocery" },
+  { id: "6b2c2317e7999152bc8886e5", name: "Green Valley Super Shop" },
+]
+
 /** Display fixtures only — no API supplies these store metrics yet. */
 export const STORE_STATS: AdminStat[] = [
   { id: "total-products", label: "Total Products", value: "120", icon: "box", tone: "green" },

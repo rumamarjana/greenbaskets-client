@@ -1,13 +1,29 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
+import { buildShopProductsQuery } from "../lib/product-api.ts"
 import {
   buildDonutSegments,
   filterStoreProducts,
   ORDER_STATUS_SEGMENTS,
+  SHOP_STORES,
   STORE_PRODUCTS,
   STORE_STATS,
 } from "../lib/store-data.ts"
+
+test("SHOP_STORES maps the three store names to their store IDs for filtering", () => {
+  assert.deepEqual(SHOP_STORES, [
+    { id: "6b2c2317e7999152bc8886e3", name: "Fresh Mart" },
+    { id: "6b2c2317e7999152bc8886e4", name: "Daily Grocery" },
+    { id: "6b2c2317e7999152bc8886e5", name: "Green Valley Super Shop" },
+  ])
+  for (const store of SHOP_STORES) {
+    assert.equal(
+      buildShopProductsQuery({ storeId: store.id }),
+      `?storeId=${store.id}`,
+    )
+  }
+})
 
 test("store stats match the eight dashboard metric cards", () => {
   assert.equal(STORE_STATS.length, 8)
