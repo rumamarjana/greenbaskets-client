@@ -2,12 +2,15 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { CATEGORY_IMAGE_FALLBACK } from "../lib/category-image.ts"
+import { DashboardApiError } from "../lib/dashboard-api.ts"
 import {
+  buildShopProductsQuery,
   createManagedProduct,
   deleteManagedProduct,
   fetchManagedProducts,
   fetchShopProductById,
   fetchShopProducts,
+  fetchShopProductsPage,
   filterActiveProductsByCategory,
   formatProductAmount,
   formatProductDiscount,
@@ -107,6 +110,94 @@ test("fetchShopProducts normalizes live products and skips non-active entries", 
   )
 
   assert.deepEqual(products, [normalizedProduct])
+})
+
+test("buildShopProductsQuery maps all supported filters and pagination", () => {
+  assert.equal(buildShopProductsQuery({}), "")
+  assert.equal(
+    buildShopProductsQuery({
+      q: "  Apples  ",
+      categoryId: "507f1f77bcf86cd799439021",
+      storeId: "676a12345678901234567891",
+      minPrice: "10.00",
+      maxPrice: "250.00",
+      available: true,
+      discounted: false,
+      sort: "price_desc",
+      page: 2,
+      limit: 12,
+    }),
+    "?q=Apples&categoryId=507f1f77bcf86cd799439021&storeId=676a12345678901234567891&minPrice=10.00&maxPrice=250.00&available=true&discounted=false&sort=price_desc&page=2&limit=12",
+  )
+  assert.equal(buildShopProductsQuery({ available: false }), "?available=false")
+})
+
+test("fetchShopProductsPage requests filtered products and normalizes pagination", async () => {
+  const requested: string[] = []
+  const result = await withMockFetch(
+    (url) => {
+      requested.push(url)
+      return jsonResponse({
+        data: [rawActiveProduct],
+        pagination: {
+          page: 2,
+          limit: 12,
+          totalItems: 15,
+          totalPages: 2,
+          hasNext: false,
+          hasPrevious: true,
+        },
+      })
+    },
+    () =>
+      fetchShopProductsPage({
+        categoryId: "507f1f77bcf86cd799439021",
+        sort: "price_asc",
+        page: 2,
+        limit: 12,
+      }),
+  )
+
+  assert.deepEqual(requested, [
+    "http://localhost:4000/api/v1/products?categoryId=507f1f77bcf86cd799439021&sort=price_asc&page=2&limit=12",
+  ])
+  assert.deepEqual(result.data, [normalizedProduct])
+  assert.deepEqual(result.pagination, {
+    page: 2,
+    limit: 12,
+    totalItems: 15,
+    totalPages: 2,
+    hasNext: false,
+    hasPrevious: true,
+  })
+})
+
+test("fetchShopProductsPage surfaces API errors and invalid responses", async () => {
+  await withMockFetch(
+    () =>
+      jsonResponse(
+        { error: { code: "VALIDATION_ERROR", message: "Invalid query." } },
+        400,
+      ),
+    async () => {
+      await assert.rejects(
+        () => fetchShopProductsPage({ minPrice: "-1" }),
+        (error: unknown) =>
+          error instanceof DashboardApiError && error.code === "VALIDATION_ERROR",
+      )
+    },
+  )
+
+  await withMockFetch(
+    () => jsonResponse({ data: { products: [] } }),
+    async () => {
+      await assert.rejects(
+        () => fetchShopProductsPage(),
+        (error: unknown) =>
+          error instanceof DashboardApiError && error.code === "INVALID_RESPONSE",
+      )
+    },
+  )
 })
 
 test("fetchShopProductById uses the dedicated product detail endpoint", async () => {

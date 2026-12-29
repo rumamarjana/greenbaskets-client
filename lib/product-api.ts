@@ -1,5 +1,5 @@
 import { CATEGORY_IMAGE_FALLBACK } from "./category-image.ts"
-import { DashboardApiError, requestJson } from "./dashboard-api.ts"
+import { DashboardApiError, requestJson, requestPayload } from "./dashboard-api.ts"
 
 export type ShopProduct = {
   id: string
@@ -44,6 +44,55 @@ export type ManagedProductCreate = {
 }
 
 export type ProductUnit = "piece" | "kg" | "g" | "litre" | "ml" | "pack"
+
+export type ShopProductSort = "price_asc" | "price_desc"
+
+export type ShopProductFilters = {
+  q?: string
+  categoryId?: string
+  storeId?: string
+  minPrice?: string
+  maxPrice?: string
+  available?: boolean
+  discounted?: boolean
+  sort?: ShopProductSort
+  page?: number
+  limit?: number
+}
+
+export type ShopProductPagination = {
+  page: number
+  limit: number
+  totalItems: number
+  totalPages: number
+  hasNext: boolean
+  hasPrevious: boolean
+}
+
+export type ShopProductPage = {
+  data: ShopProduct[]
+  pagination: ShopProductPagination | null
+}
+
+export function buildShopProductsQuery(filters: ShopProductFilters): string {
+  const params = new URLSearchParams()
+  if (filters.q?.trim()) params.set("q", filters.q.trim())
+  if (filters.categoryId) params.set("categoryId", filters.categoryId)
+  if (filters.storeId) params.set("storeId", filters.storeId)
+  if (filters.minPrice?.trim()) params.set("minPrice", filters.minPrice.trim())
+  if (filters.maxPrice?.trim()) params.set("maxPrice", filters.maxPrice.trim())
+  if (filters.available !== undefined) {
+    params.set("available", String(filters.available))
+  }
+  if (filters.discounted !== undefined) {
+    params.set("discounted", String(filters.discounted))
+  }
+  if (filters.sort) params.set("sort", filters.sort)
+  if (filters.page !== undefined) params.set("page", String(filters.page))
+  if (filters.limit !== undefined) params.set("limit", String(filters.limit))
+  const query = params.toString()
+  return query ? `?${query}` : ""
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -140,6 +189,55 @@ export async function fetchShopProducts(): Promise<ShopProduct[]> {
   return data
     .map((value) => toShopProduct(value))
     .filter((product): product is ShopProduct => product !== null)
+}
+
+export async function fetchShopProductsPage(
+  filters: ShopProductFilters = {},
+): Promise<ShopProductPage> {
+  const payload = await requestPayload(`/products${buildShopProductsQuery(filters)}`)
+  const rawProducts = Array.isArray(payload?.products)
+    ? payload.products
+    : Array.isArray(payload?.data)
+      ? payload.data
+      : null
+  if (!rawProducts) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid product list.",
+    )
+  }
+
+  const totalItems =
+    typeof payload?.totalItems === "number" ? payload.totalItems : rawProducts.length
+  const totalPages =
+    typeof payload?.totalPages === "number" ? payload.totalPages : 0
+  const currentPage =
+    typeof payload?.currentPage === "number" ? payload.currentPage : 1
+  const limit = typeof payload?.limit === "number" ? payload.limit : 0
+
+  return {
+    data: rawProducts
+      .map((value) => toShopProduct(value))
+      .filter((product): product is ShopProduct => product !== null),
+    pagination:
+      typeof payload?.totalItems === "number"
+        ? {
+            page: currentPage,
+            limit,
+            totalItems,
+            totalPages,
+            hasNext:
+              typeof payload.hasNext === "boolean"
+                ? payload.hasNext
+                : currentPage < totalPages,
+            hasPrevious:
+              typeof payload.hasPrevious === "boolean"
+                ? payload.hasPrevious
+                : currentPage > 1,
+          }
+        : null,
+  }
 }
 
 export async function fetchManagedProducts(): Promise<ManagedProduct[]> {

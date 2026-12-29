@@ -76,9 +76,20 @@ async function loadCategories(path: string): Promise<Category[]> {
       "The server returned an invalid category list.",
     )
   }
+  const seenIds = new Set<string>()
+  const seenKeys = new Set<string>()
   const categories = data
     .map(toCategory)
     .filter((category): category is Category => category !== null)
+    .filter((category) => {
+      const key = (category.slug || category.name.trim().toLowerCase()).toLowerCase()
+      if (seenIds.has(category.id) || seenKeys.has(key)) {
+        return false
+      }
+      seenIds.add(category.id)
+      seenKeys.add(key)
+      return true
+    })
   return categories.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
 }
 

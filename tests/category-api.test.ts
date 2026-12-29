@@ -149,6 +149,17 @@ test("fetchCategories rejects an invalid category list", async () => {
   )
 })
 
+test("fetchActiveCategories removes duplicate categories from the filter list", async () => {
+  const duplicateId = { ...produce }
+  const duplicateName = { ...produce, id: "507f1f77bcf86cd799439019" }
+  const categories = await withMockFetch(
+    () => jsonResponse({ data: [produce, duplicateId, duplicateName] }),
+    () => fetchActiveCategories(),
+  )
+
+  assert.deepEqual(categories.map((category) => category.id), [produce.id])
+})
+
 test("createCategory reads the backend POST response", async () => {
   const input = {
     name: produce.name,

@@ -14,11 +14,15 @@ import {
 } from "@/lib/category-api"
 import { DashboardApiError } from "@/lib/dashboard-api"
 import {
-  fetchShopProducts,
-  filterActiveProductsByCategory,
+  fetchShopProductsPage,
   type ShopProduct,
+  type ShopProductPagination,
+  type ShopProductSort,
 } from "@/lib/product-api"
 import { ProductCard } from "./product-card"
+
+const PAGE_SIZE = 12
+const PRICE_PATTERN = /^\d+(?:\.\d{1,2})?$/
 
 function errorMessage(cause: unknown, fallback: string): string {
   return cause instanceof DashboardApiError ? cause.message : fallback
@@ -89,8 +93,18 @@ export function ShopCatalog({
   initialCategoryId?: string
 }) {
   const [categories, setCategories] = useState<Category[]>([])
+  const [stores, setStores] = useState<Array<{ id: string; name: string }>>([])
   const [products, setProducts] = useState<ShopProduct[]>([])
+  const [pagination, setPagination] = useState<ShopProductPagination | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
+  const [debouncedQuery, setDebouncedQuery] = useState("")
+  const [storeId, setStoreId] = useState("")
+  const [minPrice, setMinPrice] = useState("")
+  const [maxPrice, setMaxPrice] = useState("")
+  const [availability, setAvailability] = useState<"" | "true" | "false">("")
+  const [discounted, setDiscounted] = useState<"" | "true" | "false">("")
+  const [sort, setSort] = useState<"" | ShopProductSort>("")
+  const [page, setPage] = useState(1)
   const [addedId, setAddedId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -102,27 +116,111 @@ export function ShopCatalog({
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([fetchActiveCategories(), fetchShopProducts()])
-      .then(([loadedCategories, loadedProducts]) => {
+    fetchActiveCategories()
+      .then((loadedCategories) => {
         if (!cancelled) {
           setCategories(loadedCategories)
-          setProducts(loadedProducts)
         }
       })
-      .catch((cause: unknown) => {
+      .catch(() => {})
+    fetchShopProductsPage({ limit: 100 })
+      .then((result) => {
         if (!cancelled) {
-          setError(errorMessage(cause, "Could not load the shop catalog."))
+          const byStore = new Map<string, string>()
+          for (const product of result.data) {
+            if (product.storeId) {
+              byStore.set(
+                product.storeId,
+                product.storeName || product.storeId,
+              )
+            }
+          }
+          setStores(
+            Array.from(byStore, ([id, name]) => ({ id, name })).sort((a, b) =>
+              a.name.localeCompare(b.name),
+            ),
+          )
         }
       })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoading(false)
-        }
-      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  const trimmedMinPrice = minPrice.trim()
+  const trimmedMaxPrice = maxPrice.trim()
+  const priceError =
+    (trimmedMinPrice && !PRICE_PATTERN.test(trimmedMinPrice)) ||
+    (trimmedMaxPrice && !PRICE_PATTERN.test(trimmedMaxPrice))
+      ? "Enter valid prices with up to 2 decimals."
+      : trimmedMinPrice &&
+          trimmedMaxPrice &&
+          Number(trimmedMinPrice) > Number(trimmedMaxPrice)
+        ? "Minimum price must not exceed maximum price."
+        : null
+
+  useEffect(() => {
+    if (priceError) {
+      return
+    }
+    let cancelled = false
+    async function load() {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const result = await fetchShopProductsPage({
+          q: debouncedQuery || undefined,
+          categoryId: selectedCategoryId ?? undefined,
+          storeId: storeId || undefined,
+          minPrice: trimmedMinPrice || undefined,
+          maxPrice: trimmedMaxPrice || undefined,
+          available: availability === "" ? undefined : availability === "true",
+          discounted: discounted === "" ? undefined : discounted === "true",
+          sort: sort || undefined,
+          page,
+          limit: PAGE_SIZE,
+        })
+        if (!cancelled) {
+          setProducts(result.data)
+          setPagination(result.pagination)
+        }
+      } catch (cause: unknown) {
+        if (!cancelled) {
+          setError(errorMessage(cause, "Could not load the shop catalog."))
+          setProducts([])
+          setPagination(null)
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [
+    debouncedQuery,
+    selectedCategoryId,
+    storeId,
+    trimmedMinPrice,
+    trimmedMaxPrice,
+    availability,
+    discounted,
+    sort,
+    page,
+    priceError,
+  ])
 
   useEffect(() => {
     return () => {
@@ -131,6 +229,18 @@ export function ShopCatalog({
       }
     }
   }, [])
+
+  function resetFilters() {
+    setSearchQuery("")
+    setDebouncedQuery("")
+    setStoreId("")
+    setMinPrice("")
+    setMaxPrice("")
+    setAvailability("")
+    setDiscounted("")
+    setSort("")
+    setPage(1)
+  }
 
   async function handleAddToCart(product: ShopProduct) {
     const added = await runPurchase(
@@ -152,15 +262,15 @@ export function ShopCatalog({
   const selectedCategory = categories.find(
     (category) => category.id === selectedCategoryId,
   )
-  const normalizedQuery = searchQuery.trim().toLowerCase()
-  const visibleProducts = filterActiveProductsByCategory(
-    products,
-    selectedCategoryId,
-  ).filter(
-    (product) =>
-      !normalizedQuery ||
-      product.name.toLowerCase().includes(normalizedQuery) ||
-      product.description.toLowerCase().includes(normalizedQuery),
+  const hasFilters = Boolean(
+    debouncedQuery ||
+      selectedCategoryId ||
+      storeId ||
+      minPrice.trim() ||
+      maxPrice.trim() ||
+      availability ||
+      discounted ||
+      sort,
   )
 
   const enter = reducedMotion
@@ -205,13 +315,13 @@ export function ShopCatalog({
         </motion.aside>
 
         <div className="min-w-0 flex-1 space-y-4">
-          {error && (
+          {(priceError ?? error) && (
             <div
               aria-live="assertive"
               className="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-[#b42318]"
               role="alert"
             >
-              {error}
+              {priceError ?? error}
             </div>
           )}
 
@@ -242,6 +352,111 @@ export function ShopCatalog({
             </motion.button>
           </motion.form>
 
+          <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[#e6eee7] bg-white p-3 shadow-[0_4px_18px_rgba(20,83,45,0.04)]">
+            <label className="min-w-[120px] flex-1">
+              <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Store</span>
+              <select
+                className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
+                onChange={(event) => {
+                  setStoreId(event.target.value)
+                  setPage(1)
+                }}
+                value={storeId}
+              >
+                <option value="">All Stores</option>
+                {stores.map((store) => (
+                  <option key={store.id} value={store.id}>
+                    {store.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="w-24">
+              <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Min price</span>
+              <input
+                className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
+                inputMode="decimal"
+                min="0"
+                onChange={(event) => {
+                  setMinPrice(event.target.value)
+                  setPage(1)
+                }}
+                placeholder="0.00"
+                type="number"
+                value={minPrice}
+              />
+            </label>
+            <label className="w-24">
+              <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Max price</span>
+              <input
+                className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
+                inputMode="decimal"
+                min="0"
+                onChange={(event) => {
+                  setMaxPrice(event.target.value)
+                  setPage(1)
+                }}
+                placeholder="Any"
+                type="number"
+                value={maxPrice}
+              />
+            </label>
+            <label className="min-w-[120px] flex-1">
+              <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Availability</span>
+              <select
+                className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
+                onChange={(event) => {
+                  setAvailability(event.target.value as "" | "true" | "false")
+                  setPage(1)
+                }}
+                value={availability}
+              >
+                <option value="">All items</option>
+                <option value="true">In stock</option>
+                <option value="false">Out of stock</option>
+              </select>
+            </label>
+            <label className="min-w-[120px] flex-1">
+              <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Discount</span>
+              <select
+                className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
+                onChange={(event) => {
+                  setDiscounted(event.target.value as "" | "true" | "false")
+                  setPage(1)
+                }}
+                value={discounted}
+              >
+                <option value="">All items</option>
+                <option value="true">On discount</option>
+                <option value="false">No discount</option>
+              </select>
+            </label>
+            <label className="min-w-[140px] flex-1">
+              <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Sort by</span>
+              <select
+                className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
+                onChange={(event) => {
+                  setSort(event.target.value as "" | ShopProductSort)
+                  setPage(1)
+                }}
+                value={sort}
+              >
+                <option value="">Newest first</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+              </select>
+            </label>
+            {hasFilters && (
+              <button
+                className="h-9 rounded-lg border border-[#d8ebdc] bg-[#eef8ef] px-3 text-[11px] font-semibold text-[#14532d] transition-colors hover:bg-[#dff1e2]"
+                onClick={resetFilters}
+                type="button"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <h1 className="text-[16px] font-bold text-[#162b20]">
               {selectedCategory ? `${selectedCategory.name} products` : "All Products"}
@@ -249,7 +464,7 @@ export function ShopCatalog({
             <span className="text-[11px] font-medium text-[#7a8b80]">
               {isLoading
                 ? "Loading..."
-                : `${visibleProducts.length} ${visibleProducts.length === 1 ? "product" : "products"}`}
+                : `${pagination?.totalItems ?? products.length} ${(pagination?.totalItems ?? products.length) === 1 ? "product" : "products"}`}
             </span>
           </div>
 
@@ -257,36 +472,61 @@ export function ShopCatalog({
             <div className="rounded-2xl border border-[#e6eee7] bg-white py-16 text-center text-[12px] text-[#7a8b80]">
               Loading products...
             </div>
-          ) : visibleProducts.length === 0 ? (
+          ) : products.length === 0 ? (
             <motion.div
               className="rounded-2xl border border-[#e6eee7] bg-white py-16 text-center text-[12px] text-[#7a8b80]"
               initial={reducedMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
             >
-              {normalizedQuery
-                ? `No products match “${searchQuery.trim()}”.`
-                : selectedCategoryId
-                  ? `No products found in ${selectedCategory?.name ?? "this category"}.`
-                  : "No products available yet."}
+              {hasFilters
+                ? "No products match your filters."
+                : "No products available yet."}
             </motion.div>
           ) : (
-            <motion.div
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-              layout
-            >
-              <AnimatePresence mode="popLayout">
-                {visibleProducts.map((product, index) => (
-                  <ProductCard
-                    isAdded={addedId === product.id}
-                    isActionPending={sessionPending}
-                    key={product.id}
-                    index={index}
-                    onAddToCart={() => handleAddToCart(product)}
-                    product={product}
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.div>
+            <>
+              <motion.div
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                layout
+              >
+                <AnimatePresence mode="popLayout">
+                  {products.map((product, index) => (
+                    <ProductCard
+                      isAdded={addedId === product.id}
+                      isActionPending={sessionPending}
+                      key={product.id}
+                      index={index}
+                      onAddToCart={() => handleAddToCart(product)}
+                      product={product}
+                    />
+                  ))}
+                </AnimatePresence>
+              </motion.div>
+              {pagination && pagination.totalPages > 1 && (
+                <div className="flex items-center justify-between gap-3 px-1 pt-1 text-[12px] text-[#617267]">
+                  <span>
+                    Page {pagination.page} of {pagination.totalPages}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      className="rounded-lg border border-[#d8ebdc] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#14532d] transition-colors hover:bg-[#eef8ef] disabled:opacity-50"
+                      disabled={isLoading || !pagination.hasPrevious}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                      type="button"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      className="rounded-lg border border-[#d8ebdc] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#14532d] transition-colors hover:bg-[#eef8ef] disabled:opacity-50"
+                      disabled={isLoading || !pagination.hasNext}
+                      onClick={() => setPage((current) => current + 1)}
+                      type="button"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
