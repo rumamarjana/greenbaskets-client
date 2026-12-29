@@ -4,6 +4,7 @@ import test from "node:test"
 import { CATEGORY_IMAGE_FALLBACK } from "../lib/category-image.ts"
 import { DashboardApiError } from "../lib/dashboard-api.ts"
 import {
+  buildPageNumbers,
   buildShopProductsQuery,
   createManagedProduct,
   deleteManagedProduct,
@@ -112,6 +113,22 @@ test("fetchShopProducts normalizes live products and skips non-active entries", 
   assert.deepEqual(products, [normalizedProduct])
 })
 
+test("buildPageNumbers lists all pages or a compact window with ellipses", () => {
+  assert.deepEqual(buildPageNumbers(1, 1), [1])
+  assert.deepEqual(buildPageNumbers(2, 4), [1, 2, 3, 4])
+  assert.deepEqual(buildPageNumbers(1, 10), [1, 2, "ellipsis", 10])
+  assert.deepEqual(buildPageNumbers(5, 10), [
+    1,
+    "ellipsis",
+    4,
+    5,
+    6,
+    "ellipsis",
+    10,
+  ])
+  assert.deepEqual(buildPageNumbers(10, 10), [1, "ellipsis", 9, 10])
+})
+
 test("buildShopProductsQuery maps all supported filters and pagination", () => {
   assert.equal(buildShopProductsQuery({}), "")
   assert.equal(
@@ -138,15 +155,13 @@ test("fetchShopProductsPage requests filtered products and normalizes pagination
     (url) => {
       requested.push(url)
       return jsonResponse({
-        data: [rawActiveProduct],
-        pagination: {
-          page: 2,
-          limit: 12,
-          totalItems: 15,
-          totalPages: 2,
-          hasNext: false,
-          hasPrevious: true,
-        },
+        products: [rawActiveProduct],
+        totalItems: 15,
+        totalPages: 2,
+        currentPage: 2,
+        limit: 12,
+        hasNext: false,
+        hasPrevious: true,
       })
     },
     () =>

@@ -14,6 +14,7 @@ import {
 } from "@/lib/category-api"
 import { DashboardApiError } from "@/lib/dashboard-api"
 import {
+  buildPageNumbers,
   fetchShopProductsPage,
   type ShopProduct,
   type ShopProductPagination,
@@ -109,6 +110,8 @@ export function ShopCatalog({
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const productsHeadingRef = useRef<HTMLDivElement | null>(null)
+  const previousPage = useRef(1)
   const reducedMotion = useReducedMotion() ?? false
   const { addItem } = useCart()
   const { isPending: sessionPending, runPurchase } = useCustomerPurchase()
@@ -116,33 +119,39 @@ export function ShopCatalog({
 
   useEffect(() => {
     let cancelled = false
-    fetchActiveCategories()
-      .then((loadedCategories) => {
-        if (!cancelled) {
-          setCategories(loadedCategories)
+    Promise.all([
+      fetchActiveCategories().catch(() => null),
+      fetchShopProductsPage({ limit: 100 }).catch(() => null),
+    ]).then(([loadedCategories, catalog]) => {
+      if (cancelled) {
+        return
+      }
+      const productsWithCategories = catalog?.data ?? []
+      const productCategoryIds = new Set(
+        productsWithCategories
+          .map((product) => product.categoryId?.toLowerCase())
+          .filter((id): id is string => Boolean(id)),
+      )
+      setCategories(
+        loadedCategories && productCategoryIds.size > 0
+          ? loadedCategories.filter((category) =>
+              productCategoryIds.has(category.id.toLowerCase()),
+            )
+          : (loadedCategories ?? []),
+      )
+
+      const byStore = new Map<string, string>()
+      for (const product of productsWithCategories) {
+        if (product.storeId) {
+          byStore.set(product.storeId, product.storeName || product.storeId)
         }
-      })
-      .catch(() => {})
-    fetchShopProductsPage({ limit: 100 })
-      .then((result) => {
-        if (!cancelled) {
-          const byStore = new Map<string, string>()
-          for (const product of result.data) {
-            if (product.storeId) {
-              byStore.set(
-                product.storeId,
-                product.storeName || product.storeId,
-              )
-            }
-          }
-          setStores(
-            Array.from(byStore, ([id, name]) => ({ id, name })).sort((a, b) =>
-              a.name.localeCompare(b.name),
-            ),
-          )
-        }
-      })
-      .catch(() => {})
+      }
+      setStores(
+        Array.from(byStore, ([id, name]) => ({ id, name })).sort((a, b) =>
+          a.name.localeCompare(b.name),
+        ),
+      )
+    })
     return () => {
       cancelled = true
     }
@@ -221,6 +230,16 @@ export function ShopCatalog({
     page,
     priceError,
   ])
+
+  useEffect(() => {
+    if (previousPage.current !== page) {
+      previousPage.current = page
+      productsHeadingRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      })
+    }
+  }, [page])
 
   useEffect(() => {
     return () => {
@@ -457,7 +476,10 @@ export function ShopCatalog({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 px-1"
+            ref={productsHeadingRef}
+          >
             <h1 className="text-[16px] font-bold text-[#162b20]">
               {selectedCategory ? `${selectedCategory.name} products` : "All Products"}
             </h1>
@@ -501,32 +523,59 @@ export function ShopCatalog({
                   ))}
                 </AnimatePresence>
               </motion.div>
-              {pagination && pagination.totalPages > 1 && (
-                <div className="flex items-center justify-between gap-3 px-1 pt-1 text-[12px] text-[#617267]">
-                  <span>
-                    Page {pagination.page} of {pagination.totalPages}
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      className="rounded-lg border border-[#d8ebdc] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#14532d] transition-colors hover:bg-[#eef8ef] disabled:opacity-50"
-                      disabled={isLoading || !pagination.hasPrevious}
-                      onClick={() => setPage((current) => Math.max(1, current - 1))}
-                      type="button"
-                    >
-                      Previous
-                    </button>
-                    <button
-                      className="rounded-lg border border-[#d8ebdc] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#14532d] transition-colors hover:bg-[#eef8ef] disabled:opacity-50"
-                      disabled={isLoading || !pagination.hasNext}
-                      onClick={() => setPage((current) => current + 1)}
-                      type="button"
-                    >
-                      Next
-                    </button>
-                  </div>
-                </div>
-              )}
             </>
+          )}
+
+          {pagination && pagination.totalPages > 1 && (
+            <nav
+              aria-label="Product pages"
+              className="flex flex-wrap items-center justify-between gap-3 px-1 pt-1 text-[12px] text-[#617267]"
+            >
+              <span>
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  className="rounded-lg border border-[#d8ebdc] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#14532d] transition-colors hover:bg-[#eef8ef] disabled:opacity-50"
+                  disabled={isLoading || !pagination.hasPrevious}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  type="button"
+                >
+                  Previous
+                </button>
+                {buildPageNumbers(pagination.page, pagination.totalPages).map(
+                  (item, index) =>
+                    item === "ellipsis" ? (
+                      <span className="px-1" key={`ellipsis-${index}`}>
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        aria-current={item === pagination.page ? "page" : undefined}
+                        className={`size-8 rounded-lg border text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                          item === pagination.page
+                            ? "border-[#14532d] bg-[#14532d] text-white"
+                            : "border-[#d8ebdc] bg-white text-[#14532d] hover:bg-[#eef8ef]"
+                        }`}
+                        disabled={isLoading}
+                        key={item}
+                        onClick={() => setPage(item)}
+                        type="button"
+                      >
+                        {item}
+                      </button>
+                    ),
+                )}
+                <button
+                  className="rounded-lg border border-[#d8ebdc] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#14532d] transition-colors hover:bg-[#eef8ef] disabled:opacity-50"
+                  disabled={isLoading || !pagination.hasNext}
+                  onClick={() => setPage((current) => current + 1)}
+                  type="button"
+                >
+                  Next
+                </button>
+              </div>
+            </nav>
           )}
         </div>
       </div>

@@ -74,6 +74,31 @@ export type ShopProductPage = {
   pagination: ShopProductPagination | null
 }
 
+export function buildPageNumbers(
+  currentPage: number,
+  totalPages: number,
+): Array<number | "ellipsis"> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1)
+  }
+
+  const candidates = Array.from(
+    new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]),
+  )
+    .filter((page) => page >= 1 && page <= totalPages)
+    .sort((a, b) => a - b)
+
+  const pages: Array<number | "ellipsis"> = []
+  for (const page of candidates) {
+    const previous = pages[pages.length - 1]
+    if (typeof previous === "number" && page - previous > 1) {
+      pages.push("ellipsis")
+    }
+    pages.push(page)
+  }
+  return pages
+}
+
 export function buildShopProductsQuery(filters: ShopProductFilters): string {
   const params = new URLSearchParams()
   if (filters.q?.trim()) params.set("q", filters.q.trim())
