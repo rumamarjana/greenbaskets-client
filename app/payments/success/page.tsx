@@ -1,4 +1,4 @@
-import { CheckoutMessage } from "@/components/checkout/checkout-view"
+import { PaymentResultView } from "@/components/payment/payment-result-view"
 
 export default async function PaymentSuccessPage({
   searchParams,
@@ -10,17 +10,18 @@ export default async function PaymentSuccessPage({
   const hasOrder = /^[0-9a-fA-F]{24}$/.test(id)
 
   return (
-    <main>
-      <CheckoutMessage
+    <PaymentResultView
+        variant="success"
+        toastTitle="Payment confirmed"
+        toastDescription="Your order payment has been received."
         href={
           hasOrder
             ? `/dashboard/customer/my-orders/${id}`
             : "/dashboard/customer/my-orders"
         }
         linkLabel={hasOrder ? "View your order" : "My Orders"}
-        message="Your payment was completed successfully. Thank you for shopping with GreenBasket."
+        message="Thank you for shopping with GreenBasket. You can review your order and delivery progress below."
         title="Payment successful"
       />
-    </main>
   )
 }

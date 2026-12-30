@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
-import { ArrowRight, ShieldCheck } from "lucide-react"
+import { ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react"
 
 import { authClient } from "@/lib/auth-client"
 
@@ -184,6 +184,9 @@ export default function SignupForm() {
         disabled={isSubmitting}
         type="submit"
       >
+        {isSubmitting && (
+          <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
+        )}
         {isSubmitting ? "Creating account..." : "Create account"}
         {!isSubmitting && <ArrowRight aria-hidden="true" size={17} />}
       </button>

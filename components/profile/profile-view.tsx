@@ -339,7 +339,7 @@ export function ProfileView() {
                     size={14}
                   />
                 )}
-                Save Changes
+                {isSaving ? "Saving changes..." : "Save Changes"}
               </button>
             </div>
           </form>

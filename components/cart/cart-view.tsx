@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation"
 
 import { CategoryImage } from "@/components/category-image"
 import { useCart } from "@/components/cart/cart-provider"
+import { CartSkeleton } from "@/components/ui/loading-skeleton"
 import { useDashboardAccess } from "@/hooks/use-dashboard-access"
 import { authClient } from "@/lib/auth-client"
 import {
@@ -60,32 +61,7 @@ function CartError({
 }
 
 function CartLoadingState() {
-  return (
-    <div aria-busy="true" className="space-y-6" role="status">
-      <div className="flex items-center gap-2 text-[12px] font-medium text-[#7a8b80]">
-        <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
-        Loading your cart...
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-3">
-          {[0, 1, 2].map((index) => (
-            <div
-              className="flex animate-pulse gap-4 rounded-2xl border border-[#e6eee7] bg-white p-4"
-              key={index}
-            >
-              <div className="size-20 shrink-0 rounded-xl bg-[#eef4ef] sm:size-24" />
-              <div className="flex flex-1 flex-col justify-center gap-3">
-                <div className="h-4 w-1/2 rounded bg-[#eef4ef]" />
-                <div className="h-3 w-1/4 rounded bg-[#eef4ef]" />
-              </div>
-              <div className="hidden h-9 w-24 rounded-lg bg-[#eef4ef] sm:block" />
-            </div>
-          ))}
-        </div>
-        <div className="h-64 animate-pulse rounded-2xl border border-[#e6eee7] bg-white p-5" />
-      </div>
-    </div>
-  )
+  return <CartSkeleton />
 }
 
 function CartAccessMessage({
@@ -362,7 +338,9 @@ export function CartView() {
           <p className="mt-1 text-[12px] font-medium text-[#7a8b80]">
             {isLoading
               ? "Loading your items..."
-              : `${count} ${count === 1 ? "item" : "items"} in your cart`}
+              : isMutating
+                ? "Updating your cart..."
+                : `${count} ${count === 1 ? "item" : "items"} in your cart`}
           </p>
         </div>
         <Link
@@ -466,7 +444,7 @@ export function CartView() {
               {isMutating ? (
                 <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
               ) : null}
-              Proceed to Checkout
+              {isMutating ? "Updating cart..." : "Proceed to Checkout"}
               <ArrowRight aria-hidden="true" size={15} />
             </button>
             {hasUnavailableItems && (

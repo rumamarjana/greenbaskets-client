@@ -1,9 +1,10 @@
 "use client"
 
-import { AlertCircle, LoaderCircle, RefreshCw, Search } from "lucide-react"
+import { AlertCircle, RefreshCw, Search } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 
 import { useDashboardSearch } from "@/components/dashboard/dashboard-search-context"
+import { TableRowsSkeleton } from "@/components/ui/loading-skeleton"
 import { formatAdminMoney } from "@/lib/admin-data"
 import { DashboardApiError } from "@/lib/dashboard-api"
 import { buildPageNumbers } from "@/lib/product-api"
@@ -183,14 +184,7 @@ export function TransactionsView() {
 
       <section className="rounded-2xl border border-[#e7eee7] bg-white shadow-[0_6px_24px_rgba(20,83,45,0.03)]">
         {isLoading ? (
-          <div
-            aria-busy="true"
-            className="flex items-center gap-2 px-5 py-14 text-[12px] font-medium text-[#7a8b80]"
-            role="status"
-          >
-            <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
-            Loading transactions...
-          </div>
+          <TableRowsSkeleton columns={7} rows={5} className="border-0" />
         ) : loadError ? (
           <div
             aria-live="assertive"

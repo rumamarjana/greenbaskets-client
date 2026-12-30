@@ -1,8 +1,9 @@
 "use client"
 
-import { AlertCircle, LoaderCircle, RefreshCw } from "lucide-react"
+import { AlertCircle, RefreshCw } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 
+import { DashboardOverviewSkeleton } from "@/components/ui/loading-skeleton"
 import {
   formatAdminMoney,
   type StatIcon,
@@ -115,16 +116,7 @@ export function AdminOverview() {
         )}
       </div>
 
-      {isLoading && (
-        <div
-          aria-busy="true"
-          className="flex items-center gap-2 rounded-2xl border border-[#e7eee7] bg-white px-5 py-10 text-[13px] font-medium text-[#7a8b80]"
-          role="status"
-        >
-          <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
-          Loading admin dashboard...
-        </div>
-      )}
+      {isLoading && <DashboardOverviewSkeleton />}
 
       {!isLoading && error && (
         <div

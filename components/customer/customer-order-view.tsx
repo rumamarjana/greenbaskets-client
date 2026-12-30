@@ -1,9 +1,10 @@
  "use client"
 
-import { AlertCircle, ArrowLeft, LoaderCircle, RefreshCw } from "lucide-react"
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 
+import { OrderDetailsSkeleton } from "@/components/ui/loading-skeleton"
 import { errorMessage, formatCartMoney } from "@/lib/cart-api"
 import { fetchOrder, type OrderRecord } from "@/lib/order-api"
 
@@ -68,14 +69,7 @@ export function CustomerOrderView({ orderId }: { orderId: string }) {
       </div>
 
       {isLoading && !order ? (
-        <div
-          aria-busy="true"
-          className="flex items-center gap-2 text-[12px] font-medium text-[#7a8b80]"
-          role="status"
-        >
-          <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
-          Loading order details...
-        </div>
+        <OrderDetailsSkeleton />
       ) : error && !order ? (
         <div
           aria-live="assertive"

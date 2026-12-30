@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, LoaderCircle } from "lucide-react"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
 import { authClient } from "@/lib/auth-client"
@@ -159,6 +159,9 @@ export default function SigninForm() {
         disabled={isSubmitting || isRedirecting}
         type="submit"
       >
+        {(isSubmitting || isRedirecting) && (
+          <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
+        )}
         {isSubmitting
           ? "Signing in..."
           : isRedirecting

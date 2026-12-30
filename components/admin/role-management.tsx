@@ -1,9 +1,10 @@
 "use client"
 
-import { ShieldCheck, Store, Users } from "lucide-react"
+import { LoaderCircle, ShieldCheck, Store, Users } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { useDashboardSearch } from "@/components/dashboard/dashboard-search-context"
+import { TableRowsSkeleton } from "@/components/ui/loading-skeleton"
 import {
   assignManagedUserRole,
   assignManagerStore,
@@ -274,9 +275,7 @@ export function RoleManagement() {
         </div>
 
         {isLoading ? (
-          <p className="py-8 text-center text-[12px] text-[#7a8b80]">
-            Loading store managers...
-          </p>
+          <TableRowsSkeleton columns={6} rows={4} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left">
@@ -330,6 +329,13 @@ export function RoleManagement() {
                           </option>
                         ))}
                       </select>
+                      {updatingId === manager.id && (
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="animate-spin text-[#14532d]"
+                          size={14}
+                        />
+                      )}
                     </td>
                     <td className="py-3">
                       <span
@@ -355,6 +361,13 @@ export function RoleManagement() {
                         onClick={() => void handleStatusChange(manager)}
                         type="button"
                       >
+                        {updatingId === manager.id && (
+                          <LoaderCircle
+                            aria-hidden="true"
+                            className="mr-1 inline animate-spin"
+                            size={11}
+                          />
+                        )}
                         {updatingId === manager.id
                           ? "Updating..."
                           : manager.isActive
@@ -388,9 +401,7 @@ export function RoleManagement() {
         </h2>
 
         {isLoading ? (
-          <p className="py-8 text-center text-[12px] text-[#7a8b80]">
-            Loading users...
-          </p>
+          <TableRowsSkeleton columns={5} rows={4} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px] border-collapse text-left">
@@ -453,6 +464,13 @@ export function RoleManagement() {
                           </option>
                         ))}
                       </select>
+                      {updatingId === user.id && (
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="animate-spin text-[#14532d]"
+                          size={14}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

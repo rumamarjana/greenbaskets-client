@@ -1,6 +1,6 @@
 "use client"
 
-import { LoaderCircle, PlusCircle, X } from "lucide-react"
+import { LoaderCircle, PlusCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
@@ -12,6 +12,7 @@ import {
   createManagedProduct,
   type ProductUnit,
 } from "@/lib/product-api"
+import { showToast } from "@/lib/toast"
 
 const PRODUCT_UNITS: { value: ProductUnit; label: string }[] = [
   { value: "piece", label: "Piece" },
@@ -31,11 +32,6 @@ type ProductForm = {
   discountPercent: string
   unit: ProductUnit
   stock: string
-}
-
-type Toast = {
-  type: "success" | "error"
-  message: string
 }
 
 const INITIAL_FORM: ProductForm = {
@@ -65,10 +61,8 @@ export function AddProductForm() {
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [categoryError, setCategoryError] = useState<string | null>(null)
   const [form, setForm] = useState<ProductForm>(INITIAL_FORM)
-  const [toast, setToast] = useState<Toast | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [hasCreated, setHasCreated] = useState(false)
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -92,22 +86,11 @@ export function AddProductForm() {
 
     return () => {
       cancelled = true
-      if (toastTimer.current) {
-        clearTimeout(toastTimer.current)
-      }
       if (redirectTimer.current) {
         clearTimeout(redirectTimer.current)
       }
     }
   }, [])
-
-  function showToast(type: Toast["type"], message: string) {
-    if (toastTimer.current) {
-      clearTimeout(toastTimer.current)
-    }
-    setToast({ type, message })
-    toastTimer.current = setTimeout(() => setToast(null), 4500)
-  }
 
   function updateForm<K extends keyof ProductForm>(
     key: K,
@@ -129,40 +112,39 @@ export function AddProductForm() {
     const stock = Number(form.stock)
 
     if (name.length < 2 || name.length > 200) {
-      showToast("error", "Product name must be between 2 and 200 characters.")
+      showToast("error", "Could not add product", "Product name must be between 2 and 200 characters.", "product:create")
       return
     }
     if (!description || description.length > 5000) {
-      showToast("error", "Enter a product description up to 5,000 characters.")
+      showToast("error", "Could not add product", "Enter a product description up to 5,000 characters.", "product:create")
       return
     }
     if (!imageKey || imageKey.length > 512) {
-      showToast("error", "Enter an image URL or storage key up to 512 characters.")
+      showToast("error", "Could not add product", "Enter an image URL or storage key up to 512 characters.", "product:create")
       return
     }
     if (!categories.some((category) => category.id === form.categoryId)) {
-      showToast("error", "Select an active product category.")
+      showToast("error", "Could not add product", "Select an active product category.", "product:create")
       return
     }
     if (!/^\d+(?:\.\d{1,2})?$/.test(price)) {
-      showToast("error", "Enter a price with no more than two decimal places.")
+      showToast("error", "Could not add product", "Enter a price with no more than two decimal places.", "product:create")
       return
     }
     if (!/^\d+$/.test(discountPercent) || Number(discountPercent) > 99) {
-      showToast("error", "Discount must be a whole number between 0 and 99.")
+      showToast("error", "Could not add product", "Discount must be a whole number between 0 and 99.", "product:create")
       return
     }
     if (Number(discountPercent) > 0 && Number(price) <= 0) {
-      showToast("error", "A discounted product must have a price greater than zero.")
+      showToast("error", "Could not add product", "A discounted product must have a price greater than zero.", "product:create")
       return
     }
     if (!Number.isSafeInteger(stock) || stock < 0) {
-      showToast("error", "Stock must be a non-negative whole number.")
+      showToast("error", "Could not add product", "Stock must be a non-negative whole number.", "product:create")
       return
     }
 
     setIsSaving(true)
-    setToast(null)
     try {
       await createManagedProduct({
         name,
@@ -175,12 +157,12 @@ export function AddProductForm() {
         stock,
       })
       setHasCreated(true)
-      showToast("success", `"${name}" was added to your store.`)
+      showToast("success", "Product added", `"${name}" was added to your store.`, "product:create")
       redirectTimer.current = setTimeout(() => {
         router.push("/dashboard/store-manager/my-store")
       }, 1600)
     } catch (cause: unknown) {
-      showToast("error", getErrorMessage(cause))
+      showToast("error", "Could not add product", getErrorMessage(cause), "product:create")
     } finally {
       setIsSaving(false)
     }
@@ -188,28 +170,6 @@ export function AddProductForm() {
 
   return (
     <div className="mx-auto w-full max-w-270 space-y-5">
-      {toast && (
-        <div
-          aria-live={toast.type === "error" ? "assertive" : "polite"}
-          className={`fixed top-4 right-4 z-50 flex w-[calc(100%-2rem)] max-w-105 items-start gap-3 rounded-xl border px-4 py-3 shadow-lg ${
-            toast.type === "success"
-              ? "border-[#b9dfc2] bg-[#f0faf2] text-[#176b36]"
-              : "border-[#fecaca] bg-[#fef2f2] text-[#b42318]"
-          }`}
-          role={toast.type === "error" ? "alert" : "status"}
-        >
-          <p className="flex-1 text-[12px] font-semibold">{toast.message}</p>
-          <button
-            aria-label="Dismiss notification"
-            className="rounded p-0.5 opacity-70 hover:opacity-100"
-            onClick={() => setToast(null)}
-            type="button"
-          >
-            <X aria-hidden="true" size={15} />
-          </button>
-        </div>
-      )}
-
       <header className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8f5e9] text-[#14532d]">
           <PlusCircle aria-hidden="true" size={20} />
@@ -233,6 +193,14 @@ export function AddProductForm() {
           Categories could not be loaded: {categoryError}
         </div>
       )}
+      {!isLoadingCategories && !categoryError && categories.length === 0 && (
+        <div
+          className="rounded-xl border border-[#fed7aa] bg-[#fff7ed] px-4 py-3 text-[12px] font-medium text-[#9a3412]"
+          role="status"
+        >
+          No active product categories are available. Ask an administrator to add one before creating a product.
+        </div>
+      )}
 
       <form
         className="space-y-5 rounded-2xl border border-[#e7eee7] bg-white p-5 shadow-[0_6px_24px_rgba(20,83,45,0.03)] sm:p-7"
@@ -254,22 +222,31 @@ export function AddProductForm() {
 
           <label className="flex flex-col gap-1.5 text-[11px] font-semibold text-[#4c6053]">
             Category
-            <select
-              className="h-10 rounded-lg border border-[#dfe8df] bg-[#fafcf9] px-3 text-[13px] text-[#1b3023] focus:border-[#14532d] focus:outline-none"
-              disabled={isLoadingCategories || categories.length === 0}
-              onChange={(event) => updateForm("categoryId", event.target.value)}
-              required
-              value={form.categoryId}
-            >
-              <option value="">
-                {isLoadingCategories ? "Loading categories..." : "Select a category"}
-              </option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
+            <span className="relative block" aria-busy={isLoadingCategories}>
+              <select
+                className="h-10 w-full rounded-lg border border-[#dfe8df] bg-[#fafcf9] px-3 pr-9 text-[13px] text-[#1b3023] focus:border-[#14532d] focus:outline-none"
+                disabled={isLoadingCategories || categories.length === 0}
+                onChange={(event) => updateForm("categoryId", event.target.value)}
+                required
+                value={form.categoryId}
+              >
+                <option value="">
+                  {isLoadingCategories ? "Loading categories..." : "Select a category"}
                 </option>
-              ))}
-            </select>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+              {isLoadingCategories && (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="absolute top-1/2 right-3 -translate-y-1/2 animate-spin text-[#7a8b80]"
+                  size={15}
+                />
+              )}
+            </span>
           </label>
 
           <label className="flex flex-col gap-1.5 text-[11px] font-semibold text-[#4c6053]">

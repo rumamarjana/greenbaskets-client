@@ -6,6 +6,7 @@ import { DashboardAccessProvider } from "@/components/dashboard/dashboard-access
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
 import { ThemeProvider } from "@/components/theme-provider"
+import { ToastProvider } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'})
@@ -28,15 +29,17 @@ export default function RootLayout({
     >
       <body>
         <ThemeProvider>
-          <CartProvider>
-            <DashboardAccessProvider>
-              <div className="flex min-h-svh flex-col">
-                <SiteHeader />
-                <div className="flex flex-1 flex-col">{children}</div>
-                <SiteFooter />
-              </div>
-            </DashboardAccessProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <DashboardAccessProvider>
+                <div className="flex min-h-svh flex-col">
+                  <SiteHeader />
+                  <div className="flex flex-1 flex-col">{children}</div>
+                  <SiteFooter />
+                </div>
+              </DashboardAccessProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </body>
     </html>

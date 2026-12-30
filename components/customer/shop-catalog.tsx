@@ -1,7 +1,7 @@
 "use client"
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { LayoutGrid, Search } from "lucide-react"
+import { LayoutGrid, RefreshCw, Search } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
@@ -21,6 +21,8 @@ import {
   type ShopProductSort,
 } from "@/lib/product-api"
 import { SHOP_STORES, type ShopStoreOption } from "@/lib/store-data"
+import { ProductCardSkeleton, Skeleton } from "@/components/ui/loading-skeleton"
+
 import { ProductCard } from "./product-card"
 
 const PAGE_SIZE = 12
@@ -98,6 +100,8 @@ export function ShopCatalog({
   const [stores] = useState<ShopStoreOption[]>([...SHOP_STORES])
   const [products, setProducts] = useState<ShopProduct[]>([])
   const [pagination, setPagination] = useState<ShopProductPagination | null>(null)
+  const [categoryError, setCategoryError] = useState<string | null>(null)
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [storeId, setStoreId] = useState("")
@@ -110,6 +114,7 @@ export function ShopCatalog({
   const [addedId, setAddedId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [retryToken, setRetryToken] = useState(0)
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const productsHeadingRef = useRef<HTMLDivElement | null>(null)
   const previousPage = useRef(1)
@@ -120,12 +125,26 @@ export function ShopCatalog({
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([
-      fetchActiveCategories().catch(() => null),
-      fetchShopProductsPage({ limit: 100 }).catch(() => null),
-    ]).then(([loadedCategories, catalog]) => {
+    Promise.allSettled([
+      fetchActiveCategories(),
+      fetchShopProductsPage({ limit: 100 }),
+    ]).then(([categoryResult, catalogResult]) => {
       if (cancelled) {
         return
+      }
+      const loadedCategories =
+        categoryResult.status === "fulfilled" ? categoryResult.value : null
+      const catalog =
+        catalogResult.status === "fulfilled" ? catalogResult.value : null
+      if (categoryResult.status === "fulfilled") {
+        setCategoryError(null)
+      } else {
+        setCategoryError(
+          errorMessage(
+            categoryResult.reason,
+            "Could not load product categories.",
+          ),
+        )
       }
       const productCategoryIds = new Set(
         (catalog?.data ?? [])
@@ -139,6 +158,7 @@ export function ShopCatalog({
             )
           : (loadedCategories ?? []),
       )
+      setIsLoadingCategories(false)
     })
     return () => {
       cancelled = true
@@ -217,6 +237,7 @@ export function ShopCatalog({
     sort,
     page,
     priceError,
+    retryToken,
   ])
 
   useEffect(() => {
@@ -298,6 +319,27 @@ export function ShopCatalog({
               Categories
             </h2>
             <nav aria-label="Product categories" className="space-y-1 lg:max-h-[calc(100vh-180px)] lg:overflow-y-auto">
+              {isLoadingCategories && (
+                <div
+                  aria-busy="true"
+                  aria-label="Loading categories"
+                  className="space-y-2 px-2 py-2"
+                  role="status"
+                >
+                  <Skeleton className="h-7 w-full" />
+                  <Skeleton className="h-7 w-4/5" />
+                  <Skeleton className="h-7 w-3/4" />
+                </div>
+              )}
+              {categoryError && (
+                <p
+                  aria-live="polite"
+                  className="px-2 py-2 text-[11px] leading-relaxed text-[#9a3412]"
+                  role="status"
+                >
+                  Categories could not be loaded: {categoryError}
+                </p>
+              )}
               <ShopCategoryLink
                 active={!selectedCategoryId}
                 href="/shop"
@@ -322,13 +364,13 @@ export function ShopCatalog({
         </motion.aside>
 
         <div className="min-w-0 flex-1 space-y-4">
-          {(priceError ?? error) && (
+          {priceError && (
             <div
               aria-live="assertive"
               className="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-[#b42318]"
               role="alert"
             >
-              {priceError ?? error}
+              {priceError}
             </div>
           )}
 
@@ -479,8 +521,38 @@ export function ShopCatalog({
           </div>
 
           {isLoading ? (
-            <div className="rounded-2xl border border-[#e6eee7] bg-white py-16 text-center text-[12px] text-[#7a8b80]">
-              Loading products...
+            <div
+              aria-busy="true"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              role="status"
+            >
+              <span className="sr-only">Loading products...</span>
+              {Array.from({ length: 6 }, (_, index) => (
+                <ProductCardSkeleton index={index} key={index} />
+              ))}
+            </div>
+          ) : error ? (
+            <div
+              aria-live="assertive"
+              className="flex flex-col items-center gap-3 rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-5 py-12 text-center"
+              role="alert"
+            >
+              <p className="text-[13px] font-semibold text-[#b42318]">
+                Could not load products
+              </p>
+              <p className="max-w-lg text-[12px] text-[#912018]">{error}</p>
+              <button
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#fca5a5] bg-white px-4 py-2 text-[12px] font-semibold text-[#b42318] hover:bg-[#fff5f5]"
+                onClick={() => {
+                  setError(null)
+                  setIsLoading(true)
+                  setRetryToken((token) => token + 1)
+                }}
+                type="button"
+              >
+                <RefreshCw aria-hidden="true" size={14} />
+                Try again
+              </button>
             </div>
           ) : products.length === 0 ? (
             <motion.div

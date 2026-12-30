@@ -17,6 +17,8 @@ import { errorMessage, formatCartMoney } from "@/lib/cart-api"
 import { isCustomerRole } from "@/lib/dashboard-roles"
 import { fetchOrder, type OrderRecord } from "@/lib/order-api"
 import { initPayment } from "@/lib/payment-api"
+import { OrderDetailsSkeleton } from "@/components/ui/loading-skeleton"
+import { showToast } from "@/lib/toast"
 
 export function PaymentView({ orderId }: { orderId: string }) {
   const { data: session, isPending: sessionPending } = authClient.useSession()
@@ -29,7 +31,6 @@ export function PaymentView({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<OrderRecord | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [payNotice, setPayNotice] = useState<string | null>(null)
   const [isPaying, setIsPaying] = useState(false)
 
   useEffect(() => {
@@ -61,7 +62,6 @@ export function PaymentView({ orderId }: { orderId: string }) {
 
   const handlePayNow = useCallback(async () => {
     if (!order) return
-    setPayNotice(null)
     setIsPaying(true)
     try {
       const gatewayUrl = await initPayment({
@@ -74,8 +74,11 @@ export function PaymentView({ orderId }: { orderId: string }) {
       })
       window.location.assign(gatewayUrl)
     } catch (cause) {
-      setPayNotice(
+      showToast(
+        "error",
+        "Could not start payment",
         errorMessage(cause, "We couldn't start payment. Please try again."),
+        "payment:init",
       )
     } finally {
       setIsPaying(false)
@@ -96,15 +99,8 @@ export function PaymentView({ orderId }: { orderId: string }) {
 
   if (sessionPending || (session?.user && accessPending)) {
     return (
-      <main
-        aria-busy="true"
-        className="mx-auto w-full max-w-290 px-4 py-6 sm:px-6 sm:py-8"
-        role="status"
-      >
-        <div className="flex items-center gap-2 text-[12px] font-medium text-[#7a8b80]">
-          <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
-          Preparing payment...
-        </div>
+      <main className="mx-auto w-full max-w-290 px-4 py-6 sm:px-6 sm:py-8">
+        <OrderDetailsSkeleton />
       </main>
     )
   }
@@ -181,16 +177,7 @@ export function PaymentView({ orderId }: { orderId: string }) {
       </div>
 
       {isLoading && !order ? (
-        <div
-          aria-busy="true"
-          className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
-          role="status"
-        >
-          <div className="flex items-center gap-2 text-[12px] font-medium text-[#7a8b80]">
-            <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
-            Loading order details...
-          </div>
-        </div>
+        <OrderDetailsSkeleton />
       ) : error && !order ? (
         <div
           aria-live="assertive"
@@ -296,23 +283,6 @@ export function PaymentView({ orderId }: { orderId: string }) {
               )}
             </div>
 
-            {payNotice && (
-              <div
-                aria-live="assertive"
-                className="flex items-start gap-2.5 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-[#b42318]"
-                role="alert"
-              >
-                <AlertCircle aria-hidden="true" className="mt-0.5 shrink-0" size={15} />
-                <span className="flex-1">{payNotice}</span>
-                <button
-                  className="shrink-0 font-bold underline"
-                  onClick={() => setPayNotice(null)}
-                  type="button"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
           </section>
 
           <aside className="rounded-2xl border border-[#e6eee7] bg-white p-5 shadow-[0_6px_24px_rgba(20,83,45,0.04)] lg:sticky lg:top-6">

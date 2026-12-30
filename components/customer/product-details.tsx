@@ -1,13 +1,23 @@
 "use client"
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
-import { ArrowLeft, Check, Heart, Minus, Plus, ShoppingCart, Star } from "lucide-react"
+import {
+  ArrowLeft,
+  Check,
+  Heart,
+  Minus,
+  Plus,
+  RefreshCw,
+  ShoppingCart,
+  Star,
+} from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
 import { CategoryImage } from "@/components/category-image"
 import { useCart } from "@/components/cart/cart-provider"
+import { ProductDetailsSkeleton } from "@/components/ui/loading-skeleton"
 import { useCustomerPurchase } from "@/hooks/use-customer-purchase"
 import {
   fetchActiveCategories,
@@ -58,11 +68,12 @@ export function ProductDetails({
   const [quantity, setQuantity] = useState(pendingPurchase?.quantity ?? 1)
   const [isFavorite, setIsFavorite] = useState(false)
   const [activeTab, setActiveTab] = useState<DetailsTab>("description")
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const [categoryError, setCategoryError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [retryToken, setRetryToken] = useState(0)
   const reducedMotion = useReducedMotion() ?? false
-  const { addItem, error: cartError, isMutating } = useCart()
+  const { addItem, isMutating } = useCart()
   const {
     isPending: sessionPending,
     runPurchase,
@@ -72,20 +83,30 @@ export function ProductDetails({
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([fetchShopProductById(productId), fetchActiveCategories()])
-      .then(([loadedProduct, loadedCategories]) => {
-        if (!cancelled) {
-          setProduct(loadedProduct)
-          setCategories(loadedCategories)
+    Promise.allSettled([
+      fetchShopProductById(productId),
+      fetchActiveCategories(),
+    ])
+      .then(([productResult, categoryResult]) => {
+        if (cancelled) return
+        if (productResult.status === "fulfilled") {
+          setProduct(productResult.value)
           setActiveImage(0)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) {
+        } else {
           setError(
-            cause instanceof DashboardApiError
-              ? cause.message
+            productResult.reason instanceof DashboardApiError
+              ? productResult.reason.message
               : "Could not load the product details.",
+          )
+        }
+        if (categoryResult.status === "fulfilled") {
+          setCategories(categoryResult.value)
+          setCategoryError(null)
+        } else if (productResult.status === "fulfilled") {
+          setCategoryError(
+            categoryResult.reason instanceof DashboardApiError
+              ? categoryResult.reason.message
+              : "Could not load product categories.",
           )
         }
       })
@@ -97,7 +118,7 @@ export function ProductDetails({
     return () => {
       cancelled = true
     }
-  }, [productId])
+  }, [productId, retryToken])
 
   const pendingAction = pendingPurchase?.action ?? null
   const pendingQuantity = pendingPurchase?.quantity ?? null
@@ -141,7 +162,6 @@ export function ProductDetails({
           router.push("/cart")
           return
         }
-        setFeedback(`Added ${intent.quantity} × ${product.name} to cart`)
       }
     })
   }, [
@@ -184,7 +204,6 @@ export function ProductDetails({
         router.push("/cart")
         return
       }
-      setFeedback(`Added ${quantity} × ${product.name} to cart`)
     }
   }
 
@@ -222,38 +241,40 @@ export function ProductDetails({
         </Link>
       </div>
 
-      {error && (
-        <div
-          aria-live="assertive"
-          className="mb-4 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-[#b42318]"
-          role="alert"
-        >
-          {error}
-        </div>
-      )}
-
-      {cartError && (
-        <div
-          aria-live="assertive"
-          className="mb-4 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[12px] font-medium text-[#b42318]"
-          role="alert"
-        >
-          {cartError}
-        </div>
-      )}
-
-      {feedback && (
+      {categoryError && product && (
         <div
           aria-live="polite"
-          className="mb-4 rounded-xl border border-[#ccebd3] bg-[#eef8f0] px-4 py-2.5 text-[12px] font-semibold text-[#15803d]"
+          className="mb-4 rounded-xl border border-[#fed7aa] bg-[#fff7ed] px-4 py-2.5 text-[12px] font-medium text-[#9a3412]"
+          role="status"
         >
-          {feedback}
+          Product categories are temporarily unavailable: {categoryError}
         </div>
       )}
 
       {isLoading ? (
-        <div className="rounded-2xl border border-[#e6eee7] bg-white py-20 text-center text-[12px] text-[#7a8b80]">
-          Loading product details...
+        <ProductDetailsSkeleton />
+      ) : error ? (
+        <div
+          aria-live="assertive"
+          className="flex flex-col items-center gap-3 rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-5 py-12 text-center"
+          role="alert"
+        >
+          <p className="text-[13px] font-semibold text-[#b42318]">
+            We couldn&apos;t load this product
+          </p>
+          <p className="max-w-lg text-[12px] text-[#912018]">{error}</p>
+          <button
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#fca5a5] bg-white px-4 py-2 text-[12px] font-semibold text-[#b42318] hover:bg-[#fff5f5]"
+            onClick={() => {
+              setIsLoading(true)
+              setError(null)
+              setRetryToken((token) => token + 1)
+            }}
+            type="button"
+          >
+            <RefreshCw aria-hidden="true" size={14} />
+            Try again
+          </button>
         </div>
       ) : !product ? (
         <div className="rounded-2xl border border-[#e6eee7] bg-white py-20 text-center">

@@ -1,4 +1,4 @@
-import { CheckoutMessage } from "@/components/checkout/checkout-view"
+import { PaymentResultView } from "@/components/payment/payment-result-view"
 
 export default async function PaymentFailurePage({
   searchParams,
@@ -12,13 +12,14 @@ export default async function PaymentFailurePage({
       : "/shop"
 
   return (
-    <main>
-      <CheckoutMessage
+    <PaymentResultView
+        variant="error"
+        toastTitle="Payment not completed"
+        toastDescription="Your order is saved and remains unpaid."
         href={retryHref}
         linkLabel={retryHref === "/shop" ? "Continue shopping" : "Retry payment"}
-        message="Your payment could not be completed. Your order is saved and unpaid."
+        message="No payment was collected. You can retry payment for this order or continue shopping."
         title="Payment failed"
       />
-    </main>
   )
 }

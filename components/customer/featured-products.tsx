@@ -6,6 +6,7 @@ import { AnimatePresence } from "framer-motion"
 import { useEffect, useRef, useState } from "react"
 
 import { useCart } from "@/components/cart/cart-provider"
+import { ProductCardSkeleton } from "@/components/ui/loading-skeleton"
 import { useCustomerPurchase } from "@/hooks/use-customer-purchase"
 import { DashboardApiError } from "@/lib/dashboard-api"
 import { fetchShopProducts, type ShopProduct } from "@/lib/product-api"
@@ -136,16 +137,7 @@ export function FeaturedProducts() {
         >
           <span className="sr-only">Loading featured products...</span>
           {Array.from({ length: FEATURED_PRODUCT_COUNT }, (_, index) => (
-            <div
-              aria-hidden="true"
-              className="animate-pulse rounded-2xl border border-[#e6eee7] bg-white p-4"
-              key={index}
-            >
-              <div className="aspect-square rounded-xl bg-[#eef4ef]" />
-              <div className="mt-4 h-4 w-3/4 rounded bg-[#eef4ef]" />
-              <div className="mt-3 h-3 w-1/2 rounded bg-[#eef4ef]" />
-              <div className="mt-4 h-10 rounded-lg bg-[#eef4ef]" />
-            </div>
+            <ProductCardSkeleton index={index} key={index} />
           ))}
         </div>
       ) : products.length === 0 ? (

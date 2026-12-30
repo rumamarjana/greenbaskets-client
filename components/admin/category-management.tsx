@@ -1,12 +1,13 @@
 "use client"
 
-import { Boxes, Pencil, Plus, Trash2, X } from "lucide-react"
+import { Boxes, LoaderCircle, Pencil, Plus, Trash2, X } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
 import { CategoryImage } from "@/components/category-image"
 import { useDashboardSearch } from "@/components/dashboard/dashboard-search-context"
 import { StatCard } from "@/components/admin/stat-card"
+import { TableRowsSkeleton } from "@/components/ui/loading-skeleton"
 import {
   createCategory,
   deleteCategory,
@@ -406,6 +407,9 @@ export function CategoryManagement() {
                 disabled={isSubmitting}
                 type="submit"
               >
+                {isSubmitting && (
+                  <LoaderCircle aria-hidden="true" className="animate-spin" size={14} />
+                )}
                 {isSubmitting
                   ? "Saving..."
                   : editing
@@ -431,9 +435,7 @@ export function CategoryManagement() {
         </h2>
 
         {isLoading ? (
-          <p className="py-10 text-center text-[12px] text-[#7a8b80]">
-            Loading categories...
-          </p>
+          <TableRowsSkeleton columns={4} rows={4} />
         ) : visibleCategories.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-10 text-center">
             <Boxes aria-hidden="true" className="text-[#9aa99f]" size={28} />
@@ -522,6 +524,13 @@ export function CategoryManagement() {
                             onClick={() => void handleToggleActive(category)}
                             type="button"
                           >
+                            {updatingId === category.id && (
+                              <LoaderCircle
+                                aria-hidden="true"
+                                className="mr-1 inline animate-spin"
+                                size={11}
+                              />
+                            )}
                             Activate
                           </button>
                         ) : confirmDeleteId === category.id ? (
@@ -532,6 +541,13 @@ export function CategoryManagement() {
                               onClick={() => void handleDelete(category)}
                               type="button"
                             >
+                              {updatingId === category.id && (
+                                <LoaderCircle
+                                  aria-hidden="true"
+                                  className="mr-1 inline animate-spin"
+                                  size={11}
+                                />
+                              )}
                               Confirm
                             </button>
                             <button

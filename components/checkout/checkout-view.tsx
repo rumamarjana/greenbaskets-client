@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
 import { useCart } from "@/components/cart/cart-provider"
+import { CheckoutSkeleton } from "@/components/ui/loading-skeleton"
 import { useDashboardAccess } from "@/hooks/use-dashboard-access"
 import { authClient } from "@/lib/auth-client"
 import { errorMessage, formatCartMoney } from "@/lib/cart-api"
@@ -148,7 +149,7 @@ export function CheckoutView() {
     setIsSubmitting(true)
     try {
       const order = await createOrder(input)
-      await clearCart()
+      await clearCart(false)
       router.push(`/payments/${encodeURIComponent(order.id)}`)
     } catch (cause) {
       setSubmitError(
@@ -161,15 +162,8 @@ export function CheckoutView() {
 
   if (sessionPending || (session?.user && accessPending)) {
     return (
-      <main
-        aria-busy="true"
-        className="mx-auto w-full max-w-290 px-4 py-6 sm:px-6 sm:py-8"
-        role="status"
-      >
-        <div className="flex items-center gap-2 text-[12px] font-medium text-[#7a8b80]">
-          <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />
-          Preparing checkout...
-        </div>
+      <main className="mx-auto w-full max-w-290 px-4 py-6 sm:px-6 sm:py-8">
+        <CheckoutSkeleton />
       </main>
     )
   }
@@ -246,14 +240,7 @@ export function CheckoutView() {
       </div>
 
       {isLoading && !cart ? (
-        <div
-          aria-busy="true"
-          className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
-          role="status"
-        >
-          <div className="h-96 animate-pulse rounded-2xl border border-[#e6eee7] bg-white" />
-          <div className="h-64 animate-pulse rounded-2xl border border-[#e6eee7] bg-white" />
-        </div>
+        <CheckoutSkeleton />
       ) : error && items.length === 0 ? (
         <div
           aria-live="assertive"

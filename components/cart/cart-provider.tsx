@@ -25,6 +25,7 @@ import {
 } from "@/lib/cart-api"
 import { DashboardApiError } from "@/lib/dashboard-api"
 import type { ShopProduct } from "@/lib/product-api"
+import { showToast } from "@/lib/toast"
 
 export type CartContextValue = {
   cart: Cart | null
@@ -41,7 +42,7 @@ export type CartContextValue = {
   addItem: (product: ShopProduct, quantity?: number) => Promise<boolean>
   updateQuantity: (productId: string, quantity: number) => Promise<void>
   removeItem: (productId: string) => Promise<void>
-  clearCart: () => Promise<void>
+  clearCart: (notifySuccess?: boolean) => Promise<void>
   clearError: () => void
 }
 
@@ -129,7 +130,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return true
     } catch (cause) {
-      setCurrentError(errorMessage(cause, "Could not refresh your cart quote."))
+      showToast(
+        "error",
+        "Could not refresh your cart",
+        errorMessage(cause, "Could not refresh your cart quote."),
+        "cart:quote",
+      )
       return false
     } finally {
       setIsMutating(false)
@@ -140,16 +146,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
     async (product: ShopProduct, quantity = 1) => {
       const amount = Math.max(1, Math.floor(quantity))
       if (!currentKey) {
-        setCurrentError("Sign in as a customer to save items to your cart.")
+        showToast(
+          "error",
+          "Sign in to add items",
+          "Sign in as a customer to save items to your cart.",
+          "cart:add",
+        )
         return false
       }
       setIsMutating(true)
       setCurrentError(null)
       try {
         setCurrentCart(await addCartItemApi(product.id, amount))
+        showToast("success", "Added to cart", "This item is in your cart.", "cart:add")
         return true
       } catch (cause) {
-        setCurrentError(errorMessage(cause, "Could not add this item to your cart."))
+        showToast(
+          "error",
+          "Could not add item",
+          errorMessage(cause, "Could not add this item to your cart."),
+          "cart:add",
+        )
         return false
       } finally {
         setIsMutating(false)
@@ -165,8 +182,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCurrentError(null)
       try {
         setCurrentCart(await updateCartItemApi(productId, quantity))
+        showToast(
+          "success",
+          "Cart updated",
+          "The item quantity has been updated.",
+          `cart:update:${productId}`,
+        )
       } catch (cause) {
-        setCurrentError(errorMessage(cause, "Could not update the item quantity."))
+        showToast(
+          "error",
+          "Could not update cart",
+          errorMessage(cause, "Could not update the item quantity."),
+          `cart:update:${productId}`,
+        )
       } finally {
         setIsMutating(false)
       }
@@ -181,8 +209,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCurrentError(null)
       try {
         setCurrentCart(await removeCartItemApi(productId))
+        showToast(
+          "success",
+          "Item removed",
+          "The item has been removed from your cart.",
+          `cart:remove:${productId}`,
+        )
       } catch (cause) {
-        setCurrentError(errorMessage(cause, "Could not remove this item from your cart."))
+        showToast(
+          "error",
+          "Could not remove item",
+          errorMessage(cause, "Could not remove this item from your cart."),
+          `cart:remove:${productId}`,
+        )
       } finally {
         setIsMutating(false)
       }
@@ -190,15 +229,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [currentKey, setCurrentCart, setCurrentError],
   )
 
-  const clearCart = useCallback(async () => {
+  const clearCart = useCallback(async (notifySuccess = true) => {
     if (!currentKey) return
     setIsMutating(true)
     setCurrentError(null)
     try {
       await clearCartApi()
       setCurrentCart(null)
+      if (notifySuccess) {
+        showToast("success", "Cart cleared", "Your cart is now empty.", "cart:clear")
+      }
     } catch (cause) {
-      setCurrentError(errorMessage(cause, "Could not clear your cart."))
+      showToast(
+        "error",
+        "Could not clear cart",
+        errorMessage(cause, "Could not clear your cart."),
+        "cart:clear",
+      )
     } finally {
       setIsMutating(false)
     }
