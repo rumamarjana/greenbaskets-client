@@ -402,7 +402,7 @@ export function ShopCatalog({
           </motion.form>
 
           <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[#e6eee7] bg-white p-3 shadow-[0_4px_18px_rgba(20,83,45,0.04)]">
-            <label className="min-w-[120px] flex-1">
+            <label className="min-w-30 flex-1">
               <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Store</span>
               <select
                 className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
@@ -450,7 +450,7 @@ export function ShopCatalog({
                 value={maxPrice}
               />
             </label>
-            <label className="min-w-[120px] flex-1">
+            <label className="min-w-30 flex-1">
               <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Availability</span>
               <select
                 className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
@@ -465,7 +465,7 @@ export function ShopCatalog({
                 <option value="false">Out of stock</option>
               </select>
             </label>
-            <label className="min-w-[120px] flex-1">
+            <label className="min-w-30 flex-1">
               <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Discount</span>
               <select
                 className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"
@@ -480,7 +480,7 @@ export function ShopCatalog({
                 <option value="false">No discount</option>
               </select>
             </label>
-            <label className="min-w-[140px] flex-1">
+            <label className="min-w-35 flex-1">
               <span className="mb-1 block text-[10px] font-semibold text-[#617267]">Sort by</span>
               <select
                 className="h-9 w-full rounded-lg border border-[#dfe8df] bg-white px-2.5 text-[12px] text-[#162b20] outline-none focus:border-[#65a878]"

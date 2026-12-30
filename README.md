@@ -1,21 +1,49 @@
-# Next.js template
+# GreenBasket Client
 
-This is a Next.js template with shadcn/ui.
+The client is the customer-facing GreenBasket web application, built with Next.js App
+Router and TypeScript. It also provides role-specific customer, store manager, and admin
+dashboards.
 
-## Adding components
+## Requirements
 
-To add components to your app, run the following command:
+- Node.js 20.9 or later
+- npm
+- The GreenBasket server running locally or an accessible API server
 
-```bash
-npx shadcn@latest add button
+## Local setup
+
+```sh
+npm ci
+cp .env.example .env
+npm run dev
 ```
 
-This will place the ui components in the `components` directory.
+In PowerShell, use `Copy-Item .env.example .env` for the copy step. The example points
+to the local API at `http://localhost:5000`. Change it in `client/.env` when using a
+different server origin.
 
-## Using components
+Open `http://localhost:3000`.
 
-To use the components in your app, import them as follows:
+## Environment variables
 
-```tsx
-import { Button } from "@/components/ui/button";
-```
+| Variable | Required | Description |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SERVER_URL` | Yes | Public origin of the API and Better Auth server, e.g. `http://localhost:5000`. This is exposed in the browser; do not put credentials here. |
+
+Copy `.env.example` to `.env` for local development. Set production client variables
+when building the application, as `NEXT_PUBLIC_*` values are embedded into the client
+bundle.
+
+## Useful scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Create a production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Run TypeScript without emitting files |
+| `npm test` | Run client tests |
+| `npm run format` | Format TypeScript and TSX files |
+
+Run `npm run build` after configuring the API origin to verify a production build.

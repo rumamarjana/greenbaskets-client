@@ -88,7 +88,7 @@ export function StoreManagerOverview() {
     overview.totalSales.amount === "0.00"
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] space-y-6">
+    <div className="mx-auto w-full max-w-330 space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-[26px] leading-tight font-bold tracking-tight text-[#162b20] sm:text-[30px]">
