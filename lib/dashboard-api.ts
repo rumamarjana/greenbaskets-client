@@ -16,6 +16,20 @@ export type ManagedUser = {
   createdAt: string
   role: AssignableRole
   isActive: boolean
+  assignedStoreId?: string | null
+}
+
+export type StoreOption = {
+  id: string
+  name: string
+  status?: string | null
+}
+
+export type ManagerStoreAssignment = {
+  userId: string
+  name: string
+  assignedStoreId: string | null
+  assignedStoreName: string | null
 }
 
 export type AdminMoney = {
@@ -458,6 +472,24 @@ function toManagedUser(value: unknown): ManagedUser | null {
     createdAt: asString(record.createdAt),
     role,
     isActive: record.isActive !== false,
+    assignedStoreId:
+      typeof record.assignedStoreId === "string"
+        ? record.assignedStoreId
+        : null,
+  }
+}
+
+function toStoreOption(value: unknown): StoreOption | null {
+  const record = asRecord(value)
+  const id = asString(record?.id)
+  const name = asString(record?.name)
+  if (!record || !id || !name) {
+    return null
+  }
+  return {
+    id,
+    name,
+    status: typeof record.status === "string" ? record.status : null,
   }
 }
 
@@ -523,4 +555,65 @@ export async function assignManagedUserRole(
     )
   }
   return user
+}
+
+export async function fetchAssignableStores(): Promise<StoreOption[]> {
+  const data = await requestJson("/auth/stores")
+  if (!Array.isArray(data)) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid store list.",
+    )
+  }
+  const stores = data.map(toStoreOption)
+  if (stores.some((store) => store === null)) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid store list.",
+    )
+  }
+  return stores.filter((store): store is StoreOption => store !== null)
+}
+
+function toManagerStoreAssignment(value: unknown): ManagerStoreAssignment | null {
+  const record = asRecord(value)
+  if (!record) {
+    return null
+  }
+  const userId = asString(record.userId)
+  if (!userId) {
+    return null
+  }
+  return {
+    userId,
+    name: asString(record.name),
+    assignedStoreId:
+      typeof record.assignedStoreId === "string" ? record.assignedStoreId : null,
+    assignedStoreName:
+      typeof record.assignedStoreName === "string"
+        ? record.assignedStoreName
+        : null,
+  }
+}
+
+export async function assignManagerStore(
+  userId: string,
+  storeId: string | null,
+): Promise<ManagerStoreAssignment> {
+  const data = await requestJson(`/auth/users/${encodeURIComponent(userId)}/store`, {
+    headers: { "content-type": "application/json" },
+    method: "PATCH",
+    body: JSON.stringify({ storeId }),
+  })
+  const assignment = toManagerStoreAssignment(data)
+  if (!assignment) {
+    throw new DashboardApiError(
+      0,
+      "INVALID_RESPONSE",
+      "The server returned an invalid store assignment response.",
+    )
+  }
+  return assignment
 }

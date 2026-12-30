@@ -6,11 +6,14 @@ import { useEffect, useState } from "react"
 import { useDashboardSearch } from "@/components/dashboard/dashboard-search-context"
 import {
   assignManagedUserRole,
+  assignManagerStore,
   DashboardApiError,
+  fetchAssignableStores,
   fetchManagedUsers,
   fetchStoreManagers,
   setStoreManagerActive,
   type ManagedUser,
+  type StoreOption,
 } from "@/lib/dashboard-api"
 import { filterUsers, ROLE_OPTIONS, type UserRole } from "@/lib/admin-data"
 import { cn } from "@/lib/utils"
@@ -25,7 +28,13 @@ type LoadedData = {
   token: number
   users: ManagedUser[]
   managers: ManagedUser[]
+  stores: StoreOption[]
   error: string | null
+  storeError: string | null
+}
+
+function errorMessage(cause: unknown, fallback: string): string {
+  return cause instanceof DashboardApiError ? cause.message : fallback
 }
 
 export function RoleManagement() {
@@ -38,25 +47,36 @@ export function RoleManagement() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([fetchManagedUsers(), fetchStoreManagers()])
-      .then(([users, managers]) => {
-        if (!cancelled) {
-          setData({ token: refreshToken, users, managers, error: null })
-        }
+    Promise.allSettled([
+      fetchManagedUsers(),
+      fetchStoreManagers(),
+      fetchAssignableStores(),
+    ]).then(([usersResult, managersResult, storesResult]) => {
+      if (cancelled) {
+        return
+      }
+      const users = usersResult.status === "fulfilled" ? usersResult.value : []
+      const managers =
+        managersResult.status === "fulfilled" ? managersResult.value : []
+      const stores = storesResult.status === "fulfilled" ? storesResult.value : []
+      const loadFailure =
+        usersResult.status === "rejected"
+          ? usersResult.reason
+          : managersResult.status === "rejected"
+            ? managersResult.reason
+            : null
+      setData({
+        token: refreshToken,
+        users,
+        managers,
+        stores,
+        error: loadFailure ? errorMessage(loadFailure, "Could not load users.") : null,
+        storeError:
+          storesResult.status === "rejected"
+            ? errorMessage(storesResult.reason, "Could not load stores.")
+            : null,
       })
-      .catch((cause: unknown) => {
-        if (!cancelled) {
-          setData({
-            token: refreshToken,
-            users: [],
-            managers: [],
-            error:
-              cause instanceof DashboardApiError
-                ? cause.message
-                : "Could not load users.",
-          })
-        }
-      })
+    })
     return () => {
       cancelled = true
     }
@@ -65,7 +85,9 @@ export function RoleManagement() {
   const isLoading = data?.token !== refreshToken
   const users = isLoading ? [] : data.users
   const managers = isLoading ? [] : data.managers
+  const stores = isLoading ? [] : data.stores
   const loadError = isLoading ? null : data.error
+  const storeLoadError = isLoading ? null : data.storeError
   const visibleUsers = filterUsers(users, query)
   const visibleManagers = filterUsers(managers, query)
   const roleCount = (role: UserRole) =>
@@ -92,11 +114,7 @@ export function RoleManagement() {
       setFeedback(`${updated.name} is now marked as ${label}.`)
       reload()
     } catch (cause: unknown) {
-      setError(
-        cause instanceof DashboardApiError
-          ? cause.message
-          : "Could not update the role.",
-      )
+      setError(errorMessage(cause, "Could not update the role."))
     } finally {
       setUpdatingId(null)
     }
@@ -114,11 +132,30 @@ export function RoleManagement() {
       )
       reload()
     } catch (cause: unknown) {
-      setError(
-        cause instanceof DashboardApiError
-          ? cause.message
-          : "Could not update the account status.",
+      setError(errorMessage(cause, "Could not update the account status."))
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
+  async function handleStoreChange(manager: ManagedUser, storeId: string | null) {
+    if ((manager.assignedStoreId ?? null) === storeId) {
+      return
+    }
+
+    setUpdatingId(manager.id)
+    setError(null)
+    setFeedback(null)
+    try {
+      const updated = await assignManagerStore(manager.id, storeId)
+      setFeedback(
+        updated.assignedStoreName
+          ? `${updated.name} is now assigned to ${updated.assignedStoreName}.`
+          : `${updated.name} is now unassigned from a store.`,
       )
+      reload()
+    } catch (cause: unknown) {
+      setError(errorMessage(cause, "Could not update the store assignment."))
     } finally {
       setUpdatingId(null)
     }
@@ -133,8 +170,8 @@ export function RoleManagement() {
           Store Managers
         </h1>
         <p className="mt-1 text-[12px] text-[#7a8b80]">
-          View registered Store Managers, activate or deactivate accounts, and
-          assign roles.
+          View registered Store Managers, assign their store, activate or
+          deactivate accounts, and assign roles.
         </p>
       </div>
 
@@ -198,6 +235,23 @@ export function RoleManagement() {
         </div>
       )}
 
+      {storeLoadError && (
+        <div
+          aria-live="assertive"
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[11px] font-medium text-[#b42318]"
+          role="alert"
+        >
+          <span>{storeLoadError}</span>
+          <button
+            className="font-bold underline"
+            onClick={reload}
+            type="button"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {feedback && (
         <p
           aria-live="polite"
@@ -225,12 +279,13 @@ export function RoleManagement() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] border-collapse text-left">
+            <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[#edf1ed] text-[10px] font-semibold text-[#87978c]">
                   <th className="pb-2.5 pr-3 font-semibold">User</th>
                   <th className="pb-2.5 pr-3 font-semibold">Email</th>
                   <th className="pb-2.5 pr-3 font-semibold">Joined</th>
+                  <th className="pb-2.5 pr-3 font-semibold">Assigned Store</th>
                   <th className="pb-2.5 font-semibold">Status</th>
                   <th className="pb-2.5 pl-4 font-semibold">Action</th>
                 </tr>
@@ -254,6 +309,27 @@ export function RoleManagement() {
                     <td className="py-3 pr-3">{manager.email}</td>
                     <td className="py-3 pr-3">
                       {manager.createdAt ? manager.createdAt.slice(0, 10) : "—"}
+                    </td>
+                    <td className="py-3 pr-3">
+                      <select
+                        aria-label={`Assign store for ${manager.name}`}
+                        className="h-8 rounded-lg border border-[#dfe8df] bg-[#fafcf9] px-2.5 text-[11px] font-semibold text-[#1b3023] focus:border-[#14532d] focus:outline-none disabled:opacity-60"
+                        disabled={updatingId === manager.id || stores.length === 0}
+                        onChange={(event) =>
+                          void handleStoreChange(
+                            manager,
+                            event.target.value ? event.target.value : null,
+                          )
+                        }
+                        value={manager.assignedStoreId ?? ""}
+                      >
+                        <option value="">Unassigned</option>
+                        {stores.map((store) => (
+                          <option key={store.id} value={store.id}>
+                            {store.name}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td className="py-3">
                       <span
@@ -292,7 +368,7 @@ export function RoleManagement() {
                   <tr>
                     <td
                       className="py-8 text-center text-[12px] text-[#87978c]"
-                      colSpan={5}
+                      colSpan={6}
                     >
                       {query
                         ? `No store managers match “${query}”.`

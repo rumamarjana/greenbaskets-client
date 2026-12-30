@@ -62,7 +62,7 @@ export function ProductDetails({
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const reducedMotion = useReducedMotion() ?? false
-  const { addItem, error: cartError } = useCart()
+  const { addItem, error: cartError, isMutating } = useCart()
   const {
     isPending: sessionPending,
     runPurchase,
@@ -428,7 +428,7 @@ export function ProductDetails({
                   </div>
                   <motion.button
                     className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#16a34a] px-5 text-[12px] font-bold text-white transition-colors hover:bg-[#15803d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d] disabled:cursor-wait disabled:opacity-60"
-                    disabled={sessionPending}
+                    disabled={sessionPending || isMutating}
                     onClick={() => void handlePurchase("add-to-cart")}
                     type="button"
                     whileTap={reducedMotion ? undefined : { scale: 0.97 }}
@@ -440,7 +440,7 @@ export function ProductDetails({
 
                 <motion.button
                   className="mt-3 h-10 w-full max-w-75 rounded-lg border border-[#dfe8df] bg-white text-[12px] font-bold text-[#162b20] transition-colors hover:bg-[#f2f7f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d] disabled:cursor-wait disabled:opacity-60"
-                  disabled={sessionPending}
+                  disabled={sessionPending || isMutating}
                   onClick={() => void handlePurchase("buy-now")}
                   type="button"
                   whileTap={reducedMotion ? undefined : { scale: 0.99 }}

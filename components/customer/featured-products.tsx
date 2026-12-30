@@ -27,7 +27,7 @@ export function FeaturedProducts() {
   const [retryToken, setRetryToken] = useState(0)
   const [addedId, setAddedId] = useState<string | null>(null)
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const { addItem } = useCart()
+  const { addItem, isMutating } = useCart()
   const { isPending: sessionPending, runPurchase } = useCustomerPurchase()
 
   useEffect(() => {
@@ -160,7 +160,7 @@ export function FeaturedProducts() {
             {products.map((product, index) => (
               <ProductCard
                 isAdded={addedId === product.id}
-                isActionPending={sessionPending}
+                isActionPending={sessionPending || isMutating}
                 index={index}
                 key={product.id}
                 onAddToCart={() => handleAddToCart(product)}

@@ -114,7 +114,7 @@ export function ShopCatalog({
   const productsHeadingRef = useRef<HTMLDivElement | null>(null)
   const previousPage = useRef(1)
   const reducedMotion = useReducedMotion() ?? false
-  const { addItem } = useCart()
+  const { addItem, isMutating } = useCart()
   const { isPending: sessionPending, runPurchase } = useCustomerPurchase()
   const selectedCategoryId = initialCategoryId ?? null
 
@@ -502,7 +502,7 @@ export function ShopCatalog({
                   {products.map((product, index) => (
                     <ProductCard
                       isAdded={addedId === product.id}
-                      isActionPending={sessionPending}
+                      isActionPending={sessionPending || isMutating}
                       key={product.id}
                       index={index}
                       onAddToCart={() => handleAddToCart(product)}
